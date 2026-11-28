@@ -33,7 +33,7 @@ class MainActivity : AppCompatActivity() {
     private val codigoEstaTV = "482-910"
     private val idProyecto = "jesarxuichbvhsbvjtkl"
     private val supabaseUrl = "https://$idProyecto.supabase.co"
-    private val supabaseKey = "PEGA_AQUI_TU_PUBLISHABLE_KEY"
+    private val supabaseKey = "sb_publishable_8xBXU_ccHSARVhqAlSJqfA_4eQwbOE6"
 
     private var tiempoPorFotoSegundos: Int = 8
     private var duracionDesvanecimientoMs: Int = 1200
