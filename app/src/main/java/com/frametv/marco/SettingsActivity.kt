@@ -20,80 +20,80 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
     companion object {
         const val PREFS_NAME = "MarcoTvPrefs"
         const val KEY_TIEMPO = "tiempo_foto"
-        const val KEY_AJUSTE = "ajuste_imagen"
+        const val KEY_ZOOM = "zoom_suave"
+        const val KEY_AJUSTE = "modo_ajuste"
+        const val KEY_POSICION = "posicion_reloj"
         const val KEY_SILENCIO = "silenciar_video"
-        const val KEY_RELOJ = "mostrar_reloj"
 
         private const val ID_TIEMPO = 1L
-        private const val ID_AJUSTE = 2L
-        private const val ID_SILENCIO = 3L
-        private const val ID_RELOJ = 4L
-        private const val ID_CERRAR = 5L
+        private const val ID_ZOOM = 2L
+        private const val ID_AJUSTE = 3L
+        private const val ID_POSICION = 4L
+        private const val ID_SILENCIO = 5L
+        private const val ID_CERRAR = 6L
     }
 
-    private val tiempos = listOf(5, 10, 20, 30, 60)
+    private val tiempos = listOf(5, 8, 15, 30, 60)
+    private val ajustes = listOf("AJUSTAR_COMPLETA", "LLENAR_PANTALLA", "ESTIRAR_ANCHO")
+    private val nombresAjuste = listOf("Ajustar completa", "Llenar pantalla", "Estirar ancho")
+    private val posiciones = listOf("ABAJO_IZQUIERDA", "ABAJO_DERECHA", "ARRIBA_IZQUIERDA", "ARRIBA_DERECHA", "OCULTO")
+    private val nombresPosicion = listOf("Abajo izquierda", "Abajo derecha", "Arriba izquierda", "Arriba derecha", "Oculto")
 
     override fun onCreateGuidance(savedInstanceState: Bundle?): GuidanceStylist.Guidance {
-        return GuidanceStylist.Guidance(
-            "Ajustes del Marco",
-            "Usa las flechas y OK para cambiar",
-            "Marco Fotos TV v3.0",
-            null
-        )
+        return GuidanceStylist.Guidance("Ajustes del Marco", "Usa flechas y OK para cambiar", "Marco Fotos TV v3.0", null)
     }
 
     override fun onCreateActions(actions: MutableList<GuidedAction>, savedInstanceState: Bundle?) {
-        val prefs = requireContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val tiempoActual = prefs.getInt(KEY_TIEMPO, 10)
-        val llenarPantalla = prefs.getBoolean(KEY_AJUSTE, false)
-        val silenciado = prefs.getBoolean(KEY_SILENCIO, false)
-        val verReloj = prefs.getBoolean(KEY_RELOJ, true)
+        val p = requireContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val t = p.getInt(KEY_TIEMPO, 8)
+        val z = p.getBoolean(KEY_ZOOM, true)
+        val a = p.getString(KEY_AJUSTE, "AJUSTAR_COMPLETA")
+        val pos = p.getString(KEY_POSICION, "ABAJO_IZQUIERDA")
+        val sil = p.getBoolean(KEY_SILENCIO, false)
 
-        actions.add(crearAccion(ID_TIEMPO, "Tiempo por foto", "$tiempoActual segundos"))
-        actions.add(crearAccion(ID_AJUSTE, "Ajuste de imagen", if (llenarPantalla) "Llenar pantalla (Recortar)" else "Ajustar completa (Sin recortes)"))
-        actions.add(crearAccion(ID_SILENCIO, "Audio de videos", if (silenciado) "Silenciado" else "Con sonido"))
-        actions.add(crearAccion(ID_RELOJ, "Reloj y mensajes", if (verReloj) "Visible" else "Oculto"))
+        actions.add(crearAccion(ID_TIEMPO, "Tiempo por foto", "$t segundos"))
+        actions.add(crearAccion(ID_ZOOM, "Zoom suave en fotos", if (z) "Activado" else "Desactivado"))
+        actions.add(crearAccion(ID_AJUSTE, "Modo de ajuste", nombresAjuste[ajustes.indexOf(a).coerceAtLeast(0)]))
+        actions.add(crearAccion(ID_POSICION, "Posición reloj y código", nombresPosicion[posiciones.indexOf(pos).coerceAtLeast(0)]))
+        actions.add(crearAccion(ID_SILENCIO, "Audio de videos", if (sil) "Silenciado" else "Con sonido"))
         actions.add(crearAccion(ID_CERRAR, "Guardar y volver", "Regresar a las fotos"))
     }
         private fun crearAccion(id: Long, titulo: String, desc: String): GuidedAction {
-        return GuidedAction.Builder(requireContext())
-            .id(id)
-            .title(titulo)
-            .description(desc)
-            .build()
+        return GuidedAction.Builder(requireContext()).id(id).title(titulo).description(desc).build()
     }
 
     override fun onGuidedActionClicked(action: GuidedAction) {
-        val prefs = requireContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val editor = prefs.edit()
+        val p = requireContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val ed = p.edit()
 
         when (action.id) {
             ID_TIEMPO -> {
-                val actual = prefs.getInt(KEY_TIEMPO, 10)
-                val siguiente = tiempos[(tiempos.indexOf(actual) + 1) % tiempos.size]
-                editor.putInt(KEY_TIEMPO, siguiente).apply()
-                action.description = "$siguiente segundos"
-                notifyActionChanged(findActionPositionById(ID_TIEMPO))
+                val sig = tiempos[(tiempos.indexOf(p.getInt(KEY_TIEMPO, 8)) + 1) % tiempos.size]
+                ed.putInt(KEY_TIEMPO, sig).apply()
+                action.description = "$sig segundos"
+            }
+            ID_ZOOM -> {
+                val nuevo = !p.getBoolean(KEY_ZOOM, true)
+                ed.putBoolean(KEY_ZOOM, nuevo).apply()
+                action.description = if (nuevo) "Activado" else "Desactivado"
             }
             ID_AJUSTE -> {
-                val nuevo = !prefs.getBoolean(KEY_AJUSTE, false)
-                editor.putBoolean(KEY_AJUSTE, nuevo).apply()
-                action.description = if (nuevo) "Llenar pantalla (Recortar)" else "Ajustar completa (Sin recortes)"
-                notifyActionChanged(findActionPositionById(ID_AJUSTE))
+                val idx = (ajustes.indexOf(p.getString(KEY_AJUSTE, "AJUSTAR_COMPLETA")) + 1) % ajustes.size
+                ed.putString(KEY_AJUSTE, ajustes[idx]).apply()
+                action.description = nombresAjuste[idx]
+            }
+            ID_POSICION -> {
+                val idx = (posiciones.indexOf(p.getString(KEY_POSICION, "ABAJO_IZQUIERDA")) + 1) % posiciones.size
+                ed.putString(KEY_POSICION, posiciones[idx]).apply()
+                action.description = nombresPosicion[idx]
             }
             ID_SILENCIO -> {
-                val nuevo = !prefs.getBoolean(KEY_SILENCIO, false)
-                editor.putBoolean(KEY_SILENCIO, nuevo).apply()
+                val nuevo = !p.getBoolean(KEY_SILENCIO, false)
+                ed.putBoolean(KEY_SILENCIO, nuevo).apply()
                 action.description = if (nuevo) "Silenciado" else "Con sonido"
-                notifyActionChanged(findActionPositionById(ID_SILENCIO))
             }
-            ID_RELOJ -> {
-                val nuevo = !prefs.getBoolean(KEY_RELOJ, true)
-                editor.putBoolean(KEY_RELOJ, nuevo).apply()
-                action.description = if (nuevo) "Visible" else "Oculto"
-                notifyActionChanged(findActionPositionById(ID_RELOJ))
-            }
-            ID_CERRAR -> activity?.finish()
+            ID_CERRAR -> { activity?.finish(); return }
         }
+        notifyActionChanged(findActionPositionById(action.id))
     }
 }
