@@ -19,15 +19,17 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.load
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
 
-// Opciones de ajuste para fotos y videos
 enum class ModoAjuste {
-    LLENAR_PANTALLA,  // Recorta bordes para llenar toda la TV sin barras negras (Center Crop)
-    AJUSTAR_COMPLETA, // Muestra toda la foto/video completa sin recortar (Fit Center)
-    ESTIRAR_ANCHO     // Estira la imagen para ocupar el ancho y alto exacto (Fit XY)
+    LLENAR_PANTALLA,
+    AJUSTAR_COMPLETA,
+    ESTIRAR_ANCHO
 }
 
-// Opciones de posición para el reloj y código
 enum class PosicionInfo {
     ABAJO_IZQUIERDA,
     ABAJO_DERECHA,
@@ -36,8 +38,8 @@ enum class PosicionInfo {
     OCULTO
 }
 
-// Estructura de cada elemento multimedia
 data class ElementoMarco(
+    val id: Long,
     val url: String,
     val esVideo: Boolean = false,
     val mensaje: String = ""
@@ -46,45 +48,37 @@ data class ElementoMarco(
 class MainActivity : AppCompatActivity() {
 
     // =========================================================
-    // PARÁMETROS AJUSTABLES (Fotos, Videos y Transiciones)
+    // CONEXIÓN A TU NUBE SUPABASE
+    // =========================================================
+    private val codigoEstaTV = "482-910"
+    private val idProyecto = "jesarxuichbvhsbvjtkl"
+    private val supabaseUrl = "https://$idProyecto.supabase.co"
+    private val supabaseKey = "SUPABASE_PUBLISHABLE_KEY=sb_publishable_8xBXU_ccHSARVhqAlSJqfA_4eQwbOE6"
+    // =========================================================
+
+    // =========================================================
+    // PARÁMETROS AJUSTABLES DE VISUALIZACIÓN
     // =========================================================
     private var tiempoPorFotoSegundos: Int = 8
     private var duracionDesvanecimientoMs: Int = 1200
     private var activarZoomSuave: Boolean = true
     private var escalaZoomMaximo: Float = 1.12f
 
-    // Ajustes de imagen y video
-    private var modoAjusteVisual: ModoAjuste = ModoAjuste.LLENAR_PANTALLA
+    private var modoAjusteVisual: ModoAjuste = ModoAjuste.AJUSTAR_COMPLETA
     private var silenciarVideos: Boolean = false
     private var posicionRelojYCodigo: PosicionInfo = PosicionInfo.ABAJO_IZQUIERDA
     // =========================================================
 
-    // Lista de prueba mezclando fotos y un video corto
-    private val contenidoPrueba = listOf(
-        ElementoMarco(
-            url = "https://unsplash.com",
-            esVideo = false,
-            mensaje = "Vacaciones en el lago • Enviado por Mamá"
-        ),
-        ElementoMarco(
-            url = "https://googleapis.com",
-            esVideo = true,
-            mensaje = "Video de prueba en movimiento"
-        ),
-        ElementoMarco(
-            url = "https://unsplash.com",
-            esVideo = false,
-            mensaje = "Atardecer en la montaña"
-        )
-    )
-
+    private val listaMultimedia = mutableListOf<ElementoMarco>()
     private var indiceActual = 0
     private val handler = Handler(Looper.getMainLooper())
+    private val handlerSync = Handler(Looper.getMainLooper())
     private var reproductorVideo: ExoPlayer? = null
 
     private lateinit var visorFoto: ImageView
     private lateinit var visorVideo: PlayerView
     private lateinit var textoMensaje: TextView
+    private lateinit var textoEstado: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -94,7 +88,7 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Color.BLACK)
         }
 
-        // 1. Configurar visor de FOTOS
+        // 1. Visor de Fotos
         visorFoto = ImageView(this).apply {
             scaleType = when (modoAjusteVisual) {
                 ModoAjuste.LLENAR_PANTALLA -> ImageView.ScaleType.CENTER_CROP
@@ -108,12 +102,11 @@ class MainActivity : AppCompatActivity() {
         }
         contenedor.addView(visorFoto)
 
-        // 2. Configurar visor de VIDEOS
+        // 2. Visor de Videos
         reproductorVideo = ExoPlayer.Builder(this).build().apply {
             volume = if (silenciarVideos) 0f else 1f
             addListener(object : Player.Listener {
                 override fun onPlaybackStateChanged(state: Int) {
-                    // Cuando el video termina, pasa automáticamente al siguiente elemento
                     if (state == Player.STATE_ENDED) {
                         mostrarSiguienteElemento()
                     }
@@ -123,7 +116,7 @@ class MainActivity : AppCompatActivity() {
 
         visorVideo = PlayerView(this).apply {
             player = reproductorVideo
-            useController = false // Oculta botones de pausa/play en pantalla
+            useController = false
             resizeMode = when (modoAjusteVisual) {
                 ModoAjuste.LLENAR_PANTALLA -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 ModoAjuste.AJUSTAR_COMPLETA -> AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -137,7 +130,7 @@ class MainActivity : AppCompatActivity() {
         }
         contenedor.addView(visorVideo)
 
-        // 3. Panel de Reloj, Mensaje y Código de TV
+        // 3. Panel de Reloj, Mensaje y Código
         if (posicionRelojYCodigo != PosicionInfo.OCULTO) {
             val gravedadPanel = when (posicionRelojYCodigo) {
                 PosicionInfo.ABAJO_IZQUIERDA -> Gravity.BOTTOM or Gravity.START
@@ -166,31 +159,100 @@ class MainActivity : AppCompatActivity() {
             }
 
             textoMensaje = TextView(this).apply {
-                textSize = 22f
+                textSize = 24f
                 setTextColor(Color.WHITE)
                 setPadding(0, 8, 0, 8)
+                visibility = View.GONE
             }
 
-            val textoCodigo = TextView(this).apply {
-                text = "Código TV: 482-910 • Listo para recibir fotos"
+            textoEstado = TextView(this).apply {
+                text = "Código TV: $codigoEstaTV • Esperando fotos..."
                 textSize = 16f
                 setTextColor(Color.LTGRAY)
             }
 
             panelInfo.addView(reloj)
             panelInfo.addView(textoMensaje)
-            panelInfo.addView(textoCodigo)
+            panelInfo.addView(textoEstado)
             contenedor.addView(panelInfo)
         }
 
         setContentView(contenedor)
-        mostrarSiguienteElemento()
+        iniciarSincronizacionNube()
+    }
+
+    private fun iniciarSincronizacionNube() {
+        val tareaSync = object : Runnable {
+            override fun run() {
+                descargarListaDesdeSupabase()
+                handlerSync.postDelayed(this, 10000)
+            }
+        }
+        handlerSync.post(tareaSync)
+    }
+
+    private fun descargarListaDesdeSupabase() {
+        thread {
+            try {
+                val endpoint = "$supabaseUrl/rest/v1/envios?codigo_tv=eq.$codigoEstaTV&order=created_at.asc"
+                val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    setRequestProperty("apikey", supabaseKey)
+                    setRequestProperty("Authorization", "Bearer $supabaseKey")
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                }
+
+                if (conn.responseCode == 200) {
+                    val respuesta = conn.inputStream.bufferedReader().use { it.readText() }
+                    val jsonArray = JSONArray(respuesta)
+                    val nuevosElementos = mutableListOf<ElementoMarco>()
+
+                    for (i in 0 until jsonArray.length()) {
+                        val obj = jsonArray.getJSONObject(i)
+                        nuevosElementos.add(
+                            ElementoMarco(
+                                id = obj.optLong("id", i.toLong()),
+                                url = obj.getString("url"),
+                                esVideo = obj.optBoolean("es_video", false),
+                                mensaje = obj.optString("mensaje", "")
+                            )
+                        )
+                    }
+
+                    runOnUiThread {
+                        val estabaVacia = listaMultimedia.isEmpty()
+                        val hayNuevos = nuevosElementos.size != listaMultimedia.size
+
+                        if (hayNuevos) {
+                            listaMultimedia.clear()
+                            listaMultimedia.addAll(nuevosElementos)
+                            if (::textoEstado.isInitialized) {
+                                textoEstado.text = "Código TV: $codigoEstaTV • ${listaMultimedia.size} recuerdos"
+                            }
+                            if (!estabaVacia && listaMultimedia.isNotEmpty()) {
+                                indiceActual = listaMultimedia.size - 1
+                                mostrarSiguienteElemento()
+                            } else if (estabaVacia && listaMultimedia.isNotEmpty()) {
+                                indiceActual = 0
+                                mostrarSiguienteElemento()
+                            }
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun mostrarSiguienteElemento() {
+        if (listaMultimedia.isEmpty()) return
+
         handler.removeCallbacksAndMessages(null)
-        val item = contenidoPrueba[indiceActual]
-        indiceActual = (indiceActual + 1) % contenidoPrueba.size
+        if (indiceActual >= listaMultimedia.size) indiceActual = 0
+
+        val item = listaMultimedia[indiceActual]
+        indiceActual = (indiceActual + 1) % listaMultimedia.size
 
         if (::textoMensaje.isInitialized) {
             textoMensaje.text = item.mensaje
@@ -198,46 +260,4 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (item.esVideo) {
-            // Modo Video
-            visorFoto.animate().cancel()
-            visorFoto.visibility = View.GONE
-            visorVideo.visibility = View.VISIBLE
-
-            reproductorVideo?.apply {
-                setMediaItem(MediaItem.fromUri(item.url))
-                prepare()
-                play()
-            }
-        } else {
-            // Modo Foto
-            reproductorVideo?.stop()
-            visorVideo.visibility = View.GONE
-            visorFoto.visibility = View.VISIBLE
-
-            val tiempoEnMs = tiempoPorFotoSegundos * 1000L
-            visorFoto.animate().cancel()
-            visorFoto.scaleX = 1.0f
-            visorFoto.scaleY = 1.0f
-
-            visorFoto.load(item.url) {
-                crossfade(duracionDesvanecimientoMs)
-            }
-
-            if (activarZoomSuave && modoAjusteVisual == ModoAjuste.LLENAR_PANTALLA) {
-                visorFoto.animate()
-                    .scaleX(escalaZoomMaximo)
-                    .scaleY(escalaZoomMaximo)
-                    .setDuration(tiempoEnMs)
-                    .start()
-            }
-
-            handler.postDelayed({ mostrarSiguienteElemento() }, tiempoEnMs)
-        }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        handler.removeCallbacksAndMessages(null)
-        reproductorVideo?.release()
-    }
-}
+            
