@@ -28,6 +28,9 @@ import java.net.URL
 import kotlin.concurrent.thread
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import android.net.Uri
+import java.io.File
+
 
 
 enum class ModoAjuste { LLENAR_PANTALLA, AJUSTAR_COMPLETA, ESTIRAR_ANCHO }
@@ -52,6 +55,10 @@ class MainActivity : AppCompatActivity() {
     private val listaMultimedia = mutableListOf<ElementoMarco>()
     private var indiceActual = 0
     private var elementoEnPantalla: ElementoMarco? = null
+    private var limiteCacheBytes = 300L * 1024 * 1024
+    private var cacheLlena = false
+    private lateinit var carpetaCache: File
+    
     private val handler = Handler(Looper.getMainLooper())
     private val handlerSync = Handler(Looper.getMainLooper())
     private var reproductorVideo: ExoPlayer? = null
@@ -65,6 +72,9 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         cargarPreferencias()
+        carpetaCache = File(filesDir, "cache_recuerdos").apply { if (!exists()) mkdirs() }
+        cargarListaOffline()
+
 
         val contenedor = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
 
@@ -138,6 +148,9 @@ class MainActivity : AppCompatActivity() {
         silenciarVideos = p.getBoolean(MainSettingsFragment.KEY_SILENCIO, false)
         modoAjusteVisual = ModoAjuste.valueOf(p.getString(MainSettingsFragment.KEY_AJUSTE, "AJUSTAR_COMPLETA")!!)
         posicionRelojYCodigo = PosicionInfo.valueOf(p.getString(MainSettingsFragment.KEY_POSICION, "ABAJO_IZQUIERDA")!!)
+        val mb = p.getInt(MainSettingsFragment.KEY_CACHE_MB, 300)
+        limiteCacheBytes = mb.toLong() * 1024 * 1024
+        
     }
 
     private fun aplicarAjustesVisuales() {
@@ -213,39 +226,40 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun mostrarSiguienteElemento() {
-        if (listaMultimedia.isEmpty()) return
-        handler.removeCallbacksAndMessages(null)
-        if (indiceActual >= listaMultimedia.size) indiceActual = 0
-        val item = listaMultimedia[indiceActual]
-        elementoEnPantalla = item
-        indiceActual = (indiceActual + 1) % listaMultimedia.size
+    if (listaMultimedia.isEmpty()) return
+    handler.removeCallbacksAndMessages(null)
+    if (indiceActual >= listaMultimedia.size) indiceActual = 0
+    val item = listaMultimedia[indiceActual]
+    elementoEnPantalla = item
+    val fuente = obtenerUriLocalONube(item)
+    indiceActual = (indiceActual + 1) % listaMultimedia.size
 
-        textoMensaje.text = item.mensaje
-        textoMensaje.visibility = if (item.mensaje.isNotEmpty()) View.VISIBLE else View.GONE
+    textoMensaje.text = item.mensaje
+    textoMensaje.visibility = if (item.mensaje.isNotEmpty()) View.VISIBLE else View.GONE
 
-        if (item.esVideo) {
-            visorFoto.animate().cancel()
-            visorFoto.visibility = View.GONE
-            visorVideo.visibility = View.VISIBLE
-            reproductorVideo?.apply {
-                volume = if (silenciarVideos) 0f else 1f
-                setMediaItem(MediaItem.fromUri(item.url))
-                prepare()
-                play()
-            }
-        } else {
-            reproductorVideo?.stop()
-            visorVideo.visibility = View.GONE
-            visorFoto.visibility = View.VISIBLE
-            visorFoto.animate().cancel()
-            visorFoto.scaleX = 1f; visorFoto.scaleY = 1f
-            visorFoto.load(item.url) { crossfade(duracionDesvanecimientoMs) }
-            if (activarZoomSuave) {
-                visorFoto.animate().scaleX(escalaZoomMaximo).scaleY(escalaZoomMaximo)
-                    .setDuration(tiempoPorFotoSegundos * 1000L).start()
-            }
-            handler.postDelayed({ mostrarSiguienteElemento() }, tiempoPorFotoSegundos * 1000L)
+    if (item.esVideo) {
+        visorFoto.animate().cancel()
+        visorFoto.visibility = View.GONE
+        visorVideo.visibility = View.VISIBLE
+        reproductorVideo?.apply {
+            volume = if (silenciarVideos) 0f else 1f
+            setMediaItem(MediaItem.fromUri(Uri.parse(fuente)))
+            prepare()
+            play()
         }
+    } else {
+        reproductorVideo?.stop()
+        visorVideo.visibility = View.GONE
+        visorFoto.visibility = View.VISIBLE
+        visorFoto.animate().cancel()
+        visorFoto.scaleX = 1f; visorFoto.scaleY = 1f
+        visorFoto.load(fuente) { crossfade(duracionDesvanecimientoMs) }
+        if (activarZoomSuave) {
+            visorFoto.animate().scaleX(escalaZoomMaximo).scaleY(escalaZoomMaximo)
+                .setDuration(tiempoPorFotoSegundos * 1000L).start()
+        }
+        handler.postDelayed({ mostrarSiguienteElemento() }, tiempoPorFotoSegundos * 1000L)
+    }
     }
 
     override fun onDestroy() {
