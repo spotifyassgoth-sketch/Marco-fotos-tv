@@ -33,6 +33,7 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
         private const val ID_SILENCIO = 5L
         private const val ID_CERRAR = 6L
         private const val ID_CACHE = 7L
+        private const val ID_PROTECTOR = 8L
     }
 
     private val tiempos = listOf(5, 8, 15, 30, 60)
@@ -61,6 +62,7 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
         actions.add(crearAccion(ID_SILENCIO, "Audio de videos", if (sil) "Silenciado" else "Con sonido"))
         val mb = p.getInt(KEY_CACHE_MB, 300)
         actions.add(crearAccion(ID_CACHE, "Límite caché offline", "$mb MB"))
+        actions.add(crearAccion(ID_PROTECTOR, "Protector de pantalla TV", "Activar Marco Fotos en Android TV"))
         actions.add(crearAccion(ID_CERRAR, "Guardar y volver", "Regresar a las fotos"))
     }
         private fun crearAccion(id: Long, titulo: String, desc: String): GuidedAction {
@@ -102,6 +104,14 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
             val sig = limitesCache[(limitesCache.indexOf(actual) + 1) % limitesCache.size]
             ed.putInt(KEY_CACHE_MB, sig).apply()
             action.description = "$sig MB"
+            }
+            ID_PROTECTOR -> {
+            try {
+            startActivity(android.content.Intent(android.provider.Settings.ACTION_DREAM_SETTINGS))
+            } catch (_: Exception) {
+            startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS))
+            }
+            return
             }
             
             ID_CERRAR -> { activity?.finish(); return }
