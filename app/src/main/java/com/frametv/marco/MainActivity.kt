@@ -26,6 +26,9 @@ import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+
 
 enum class ModoAjuste { LLENAR_PANTALLA, AJUSTAR_COMPLETA, ESTIRAR_ANCHO }
 enum class PosicionInfo { ABAJO_IZQUIERDA, ABAJO_DERECHA, ARRIBA_IZQUIERDA, ARRIBA_DERECHA, OCULTO }
@@ -48,6 +51,7 @@ class MainActivity : AppCompatActivity() {
 
     private val listaMultimedia = mutableListOf<ElementoMarco>()
     private var indiceActual = 0
+    private var elementoEnPantalla: ElementoMarco? = null
     private val handler = Handler(Looper.getMainLooper())
     private val handlerSync = Handler(Looper.getMainLooper())
     private var reproductorVideo: ExoPlayer? = null
@@ -113,11 +117,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_MENU) {
+    when (keyCode) {
+        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU -> {
             startActivity(Intent(this, SettingsActivity::class.java))
             return true
         }
-        return super.onKeyDown(keyCode, event)
+        KeyEvent.KEYCODE_DPAD_UP -> {
+            elementoEnPantalla?.let { confirmarBorrado(it) }
+            return true
+        }
+    }
+    return super.onKeyDown(keyCode, event)
+
     }
 
     private fun cargarPreferencias() {
@@ -206,6 +217,7 @@ class MainActivity : AppCompatActivity() {
         handler.removeCallbacksAndMessages(null)
         if (indiceActual >= listaMultimedia.size) indiceActual = 0
         val item = listaMultimedia[indiceActual]
+        elementoEnPantalla = item
         indiceActual = (indiceActual + 1) % listaMultimedia.size
 
         textoMensaje.text = item.mensaje
@@ -242,4 +254,60 @@ class MainActivity : AppCompatActivity() {
         handlerSync.removeCallbacksAndMessages(null)
         reproductorVideo?.release()
     }
+    private fun confirmarBorrado(item: ElementoMarco) {
+    handler.removeCallbacksAndMessages(null)
+    reproductorVideo?.pause()
+
+    AlertDialog.Builder(this)
+        .setTitle("Eliminar recuerdo")
+        .setMessage("¿Seguro que quieres borrar este elemento de la TV y de la nube?")
+        .setPositiveButton("Sí, eliminar") { _, _ -> eliminarDeSupabase(item) }
+        .setNegativeButton("Cancelar") { _, _ ->
+            if (item.esVideo) reproductorVideo?.play() else mostrarSiguienteElemento()
+        }
+        .setOnCancelListener {
+            if (item.esVideo) reproductorVideo?.play() else mostrarSiguienteElemento()
+        }
+        .show()
+}
+
+private fun eliminarDeSupabase(item: ElementoMarco) {
+    Toast.makeText(this, "Eliminando...", Toast.LENGTH_SHORT).show()
+    thread {
+        try {
+            val urlDb = "$supabaseUrl/rest/v1/envios?id=eq.${item.id}"
+            (URL(urlDb).openConnection() as HttpURLConnection).apply {
+                requestMethod = "DELETE"
+                setRequestProperty("apikey", supabaseKey)
+                setRequestProperty("Authorization", "Bearer $supabaseKey")
+            }.responseCode
+
+            val nombreArchivo = item.url.substringAfterLast("/")
+            val urlStorage = "$supabaseUrl/storage/v1/object/multimedia/$nombreArchivo"
+            (URL(urlStorage).openConnection() as HttpURLConnection).apply {
+                requestMethod = "DELETE"
+                setRequestProperty("apikey", supabaseKey)
+                setRequestProperty("Authorization", "Bearer $supabaseKey")
+            }.responseCode
+
+            runOnUiThread {
+                listaMultimedia.removeAll { it.id == item.id }
+                textoEstado.text = "Código TV: $codigoEstaTV • ${listaMultimedia.size} recuerdos"
+                Toast.makeText(this, "Recuerdo eliminado", Toast.LENGTH_SHORT).show()
+                if (listaMultimedia.isNotEmpty()) {
+                    if (indiceActual > 0) indiceActual--
+                    mostrarSiguienteElemento()
+                } else {
+                    elementoEnPantalla = null
+                    visorFoto.setImageDrawable(null)
+                    visorVideo.visibility = View.GONE
+                    textoMensaje.visibility = View.GONE
+                }
+            }
+        } catch (_: Exception) {
+            runOnUiThread { Toast.makeText(this, "Error al eliminar", Toast.LENGTH_SHORT).show() }
+        }
+    }
+}
+
 }
