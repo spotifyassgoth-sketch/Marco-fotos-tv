@@ -24,6 +24,7 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
         const val KEY_AJUSTE = "modo_ajuste"
         const val KEY_POSICION = "posicion_reloj"
         const val KEY_SILENCIO = "silenciar_video"
+        const val KEY_CACHE_MB = "limite_cache_mb"
 
         private const val ID_TIEMPO = 1L
         private const val ID_ZOOM = 2L
@@ -31,9 +32,11 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
         private const val ID_POSICION = 4L
         private const val ID_SILENCIO = 5L
         private const val ID_CERRAR = 6L
+        private const val ID_CACHE = 7L
     }
 
     private val tiempos = listOf(5, 8, 15, 30, 60)
+    private val limitesCache = listOf(300, 500, 1024, 2048)
     private val ajustes = listOf("AJUSTAR_COMPLETA", "LLENAR_PANTALLA", "ESTIRAR_ANCHO")
     private val nombresAjuste = listOf("Ajustar completa", "Llenar pantalla", "Estirar ancho")
     private val posiciones = listOf("ABAJO_IZQUIERDA", "ABAJO_DERECHA", "ARRIBA_IZQUIERDA", "ARRIBA_DERECHA", "OCULTO")
@@ -56,6 +59,8 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
         actions.add(crearAccion(ID_AJUSTE, "Modo de ajuste", nombresAjuste[ajustes.indexOf(a).coerceAtLeast(0)]))
         actions.add(crearAccion(ID_POSICION, "Posición reloj y código", nombresPosicion[posiciones.indexOf(pos).coerceAtLeast(0)]))
         actions.add(crearAccion(ID_SILENCIO, "Audio de videos", if (sil) "Silenciado" else "Con sonido"))
+        val mb = p.getInt(KEY_CACHE_MB, 300)
+        actions.add(crearAccion(ID_CACHE, "Límite caché offline", "$mb MB"))
         actions.add(crearAccion(ID_CERRAR, "Guardar y volver", "Regresar a las fotos"))
     }
         private fun crearAccion(id: Long, titulo: String, desc: String): GuidedAction {
@@ -92,6 +97,13 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
                 ed.putBoolean(KEY_SILENCIO, nuevo).apply()
                 action.description = if (nuevo) "Silenciado" else "Con sonido"
             }
+            ID_CACHE -> {
+            val actual = p.getInt(KEY_CACHE_MB, 300)
+            val sig = limitesCache[(limitesCache.indexOf(actual) + 1) % limitesCache.size]
+            ed.putInt(KEY_CACHE_MB, sig).apply()
+            action.description = "$sig MB"
+            }
+            
             ID_CERRAR -> { activity?.finish(); return }
         }
         notifyActionChanged(findActionPositionById(action.id))
