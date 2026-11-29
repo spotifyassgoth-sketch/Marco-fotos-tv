@@ -210,9 +210,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun cargarListaOffline() {
-        val jsonGuardado = getSharedPreferences("MarcoCachePrefs", Context.MODE_PRIVATE).getString("lista_json", null) ?: return
-        procesarJsonRecuerdos(jsonGuardado, false)
+    val jsonGuardado = getSharedPreferences("MarcoCachePrefs", Context.MODE_PRIVATE).getString("lista_json", null) ?: return
+    procesarJsonRecuerdos(jsonGuardado, false)
+    if (listaMultimedia.isNotEmpty()) {
+        mostrarSiguienteElemento()
     }
+}
+
 
     private fun procesarJsonRecuerdos(jsonStr: String, guardarEnDisco: Boolean) {
         try {
@@ -226,17 +230,18 @@ class MainActivity : AppCompatActivity() {
                 getSharedPreferences("MarcoCachePrefs", Context.MODE_PRIVATE).edit().putString("lista_json", jsonStr).apply()
                 descargarArchivosFaltantes(nuevos)
             }
-            runOnUiThread {
-                val estabaVacia = listaMultimedia.isEmpty()
-                if (nuevos.size != listaMultimedia.size) {
-                    listaMultimedia.clear(); listaMultimedia.addAll(nuevos)
-                    actualizarTextoEstado()
-                    if (listaMultimedia.isNotEmpty()) {
-                        indiceActual = if (estabaVacia) 0 else listaMultimedia.size - 1
-                        mostrarSiguienteElemento()
-                    }
+                    runOnUiThread {
+            val estabaVacia = listaMultimedia.isEmpty()
+            val nadaEnPantalla = visorFoto.drawable == null && visorVideo.visibility != View.VISIBLE
+            if (nuevos.size != listaMultimedia.size || nadaEnPantalla) {
+                listaMultimedia.clear(); listaMultimedia.addAll(nuevos)
+                actualizarTextoEstado()
+                if (listaMultimedia.isNotEmpty()) {
+                    indiceActual = if (estabaVacia || nadaEnPantalla) 0 else listaMultimedia.size - 1
+                    mostrarSiguienteElemento()
                 }
             }
+        }
         } catch (_: Exception) {}
     }
 
