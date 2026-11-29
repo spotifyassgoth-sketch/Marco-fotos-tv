@@ -182,20 +182,6 @@ class MainActivity : AppCompatActivity() {
             )
         }
     }
-                                                    } else {
-        reproductorVideo?.stop()
-        visorVideo.visibility = View.GONE
-        visorFoto.visibility = View.VISIBLE
-        visorFoto.animate().cancel()
-        visorFoto.scaleX = 1f; visorFoto.scaleY = 1f
-        visorFoto.load(fuente) { crossfade(duracionDesvanecimientoMs) }
-        if (activarZoomSuave) {
-            visorFoto.animate().scaleX(escalaZoomMaximo).scaleY(escalaZoomMaximo)
-                .setDuration(tiempoPorFotoSegundos * 1000L).start()
-        }
-        handler.postDelayed({ mostrarSiguienteElemento() }, tiempoPorFotoSegundos * 1000L)
-    }
-    }
 
         private fun iniciarSincronizacionNube() {
         val tareaSync = object : Runnable {
