@@ -30,6 +30,16 @@
             </intent-filter>
         </activity>
 <activity android:name=".SettingsActivity" android:theme="@style/Theme.Leanback.GuidedStep" />
+<service
+    android:name=".MarcoDreamService"
+    android:exported="true"
+    android:label="Marco Fotos TV"
+    android:permission="android.permission.BIND_DREAM_SERVICE">
+    <intent-filter>
+        <action android:name="android.service.dreams.DreamService" />
+        <category android:name="android.intent.category.DEFAULT" />
+    </intent-filter>
+</service>
         
     </application>
 </manifest>
