@@ -127,26 +127,26 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-    when (keyCode) {
-        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU -> {
-            startActivity(Intent(this, SettingsActivity::class.java))
-            return true
-        KeyEvent.KEYCODE_BACK -> {
-            if (intent.getBooleanExtra("MODO_PROTECTOR", false)) {
-            finish()
-            return true
-    }
+        override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU -> {
+                startActivity(Intent(this, SettingsActivity::class.java))
+                return true
             }
-            
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                elementoEnPantalla?.let { confirmarBorrado(it) }
+                return true
+            }
+            KeyEvent.KEYCODE_BACK -> {
+                if (intent.getBooleanExtra("MODO_PROTECTOR", false)) {
+                    finish()
+                    return true
+                }
+            }
         }
-        KeyEvent.KEYCODE_DPAD_UP -> {
-            elementoEnPantalla?.let { confirmarBorrado(it) }
-            return true
-        }
+        return super.onKeyDown(keyCode, event)
     }
-    return super.onKeyDown(keyCode, event)
-
-    }
+        
 
     private fun cargarPreferencias() {
         val p = getSharedPreferences(MainSettingsFragment.PREFS_NAME, Context.MODE_PRIVATE)
