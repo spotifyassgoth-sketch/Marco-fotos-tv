@@ -126,7 +126,6 @@ class MainActivity : AppCompatActivity() {
         aplicarAjustesVisuales()
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU -> {
