@@ -182,7 +182,22 @@ class MainActivity : AppCompatActivity() {
             )
         }
     }
-            private fun iniciarSincronizacionNube() {
+                                                    } else {
+        reproductorVideo?.stop()
+        visorVideo.visibility = View.GONE
+        visorFoto.visibility = View.VISIBLE
+        visorFoto.animate().cancel()
+        visorFoto.scaleX = 1f; visorFoto.scaleY = 1f
+        visorFoto.load(fuente) { crossfade(duracionDesvanecimientoMs) }
+        if (activarZoomSuave) {
+            visorFoto.animate().scaleX(escalaZoomMaximo).scaleY(escalaZoomMaximo)
+                .setDuration(tiempoPorFotoSegundos * 1000L).start()
+        }
+        handler.postDelayed({ mostrarSiguienteElemento() }, tiempoPorFotoSegundos * 1000L)
+    }
+    }
+
+        private fun iniciarSincronizacionNube() {
         val tareaSync = object : Runnable {
             override fun run() {
                 descargarListaDesdeSupabase()
@@ -379,138 +394,4 @@ class MainActivity : AppCompatActivity() {
         handlerSync.removeCallbacksAndMessages(null)
         reproductorVideo?.release()
     }
-    }
-
-    private fun descargarListaDesdeSupabase() {
-        thread {
-            try {
-                val endpoint = "$supabaseUrl/rest/v1/envios?codigo_tv=eq.$codigoEstaTV&order=created_at.asc"
-                val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    setRequestProperty("apikey", supabaseKey)
-                    setRequestProperty("Authorization", "Bearer $supabaseKey")
-                    connectTimeout = 8000; readTimeout = 8000
-                }
-                if (conn.responseCode == 200) {
-                    val jsonArray = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
-                    val nuevos = mutableListOf<ElementoMarco>()
-                    for (i in 0 until jsonArray.length()) {
-                        val obj = jsonArray.getJSONObject(i)
-                        nuevos.add(ElementoMarco(obj.optLong("id", i.toLong()), obj.getString("url"), obj.optBoolean("es_video", false), obj.optString("mensaje", "")))
-                    }
-                    runOnUiThread {
-                        val estabaVacia = listaMultimedia.isEmpty()
-                        if (nuevos.size != listaMultimedia.size) {
-                            listaMultimedia.clear(); listaMultimedia.addAll(nuevos)
-                            textoEstado.text = "Código TV: $codigoEstaTV • ${listaMultimedia.size} recuerdos"
-                            if (listaMultimedia.isNotEmpty()) {
-                                indiceActual = if (estabaVacia) 0 else listaMultimedia.size - 1
-                                mostrarSiguienteElemento()
-                            }
-                        }
-                    }
-                }
-            } catch (_: Exception) {}
-        }
-    }
-
-    private fun mostrarSiguienteElemento() {
-    if (listaMultimedia.isEmpty()) return
-    handler.removeCallbacksAndMessages(null)
-    if (indiceActual >= listaMultimedia.size) indiceActual = 0
-    val item = listaMultimedia[indiceActual]
-    elementoEnPantalla = item
-    val fuente = obtenerUriLocalONube(item)
-    indiceActual = (indiceActual + 1) % listaMultimedia.size
-
-    textoMensaje.text = item.mensaje
-    textoMensaje.visibility = if (item.mensaje.isNotEmpty()) View.VISIBLE else View.GONE
-
-    if (item.esVideo) {
-        visorFoto.animate().cancel()
-        visorFoto.visibility = View.GONE
-        visorVideo.visibility = View.VISIBLE
-        reproductorVideo?.apply {
-            volume = if (silenciarVideos) 0f else 1f
-            setMediaItem(MediaItem.fromUri(Uri.parse(fuente)))
-            prepare()
-            play()
-        }
-    } else {
-        reproductorVideo?.stop()
-        visorVideo.visibility = View.GONE
-        visorFoto.visibility = View.VISIBLE
-        visorFoto.animate().cancel()
-        visorFoto.scaleX = 1f; visorFoto.scaleY = 1f
-        visorFoto.load(fuente) { crossfade(duracionDesvanecimientoMs) }
-        if (activarZoomSuave) {
-            visorFoto.animate().scaleX(escalaZoomMaximo).scaleY(escalaZoomMaximo)
-                .setDuration(tiempoPorFotoSegundos * 1000L).start()
-        }
-        handler.postDelayed({ mostrarSiguienteElemento() }, tiempoPorFotoSegundos * 1000L)
-    }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        handler.removeCallbacksAndMessages(null)
-        handlerSync.removeCallbacksAndMessages(null)
-        reproductorVideo?.release()
-    }
-    private fun confirmarBorrado(item: ElementoMarco) {
-    handler.removeCallbacksAndMessages(null)
-    reproductorVideo?.pause()
-
-    AlertDialog.Builder(this)
-        .setTitle("Eliminar recuerdo")
-        .setMessage("¿Seguro que quieres borrar este elemento de la TV y de la nube?")
-        .setPositiveButton("Sí, eliminar") { _, _ -> eliminarDeSupabase(item) }
-        .setNegativeButton("Cancelar") { _, _ ->
-            if (item.esVideo) reproductorVideo?.play() else mostrarSiguienteElemento()
-        }
-        .setOnCancelListener {
-            if (item.esVideo) reproductorVideo?.play() else mostrarSiguienteElemento()
-        }
-        .show()
-}
-
-private fun eliminarDeSupabase(item: ElementoMarco) {
-    Toast.makeText(this, "Eliminando...", Toast.LENGTH_SHORT).show()
-    thread {
-        try {
-            val urlDb = "$supabaseUrl/rest/v1/envios?id=eq.${item.id}"
-            (URL(urlDb).openConnection() as HttpURLConnection).apply {
-                requestMethod = "DELETE"
-                setRequestProperty("apikey", supabaseKey)
-                setRequestProperty("Authorization", "Bearer $supabaseKey")
-            }.responseCode
-
-            val nombreArchivo = item.url.substringAfterLast("/")
-            val urlStorage = "$supabaseUrl/storage/v1/object/multimedia/$nombreArchivo"
-            (URL(urlStorage).openConnection() as HttpURLConnection).apply {
-                requestMethod = "DELETE"
-                setRequestProperty("apikey", supabaseKey)
-                setRequestProperty("Authorization", "Bearer $supabaseKey")
-            }.responseCode
-
-            runOnUiThread {
-                listaMultimedia.removeAll { it.id == item.id }
-                textoEstado.text = "Código TV: $codigoEstaTV • ${listaMultimedia.size} recuerdos"
-                Toast.makeText(this, "Recuerdo eliminado", Toast.LENGTH_SHORT).show()
-                if (listaMultimedia.isNotEmpty()) {
-                    if (indiceActual > 0) indiceActual--
-                    mostrarSiguienteElemento()
-                } else {
-                    elementoEnPantalla = null
-                    visorFoto.setImageDrawable(null)
-                    visorVideo.visibility = View.GONE
-                    textoMensaje.visibility = View.GONE
-                }
-            }
-        } catch (_: Exception) {
-            runOnUiThread { Toast.makeText(this, "Error al eliminar", Toast.LENGTH_SHORT).show() }
-        }
-    }
-}
-
 }
