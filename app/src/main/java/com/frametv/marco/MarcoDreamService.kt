@@ -4,7 +4,6 @@ import android.content.Intent
 import android.service.dreams.DreamService
 
 class MarcoDreamService : DreamService() {
-
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         isInteractive = false
