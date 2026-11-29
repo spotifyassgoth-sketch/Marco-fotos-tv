@@ -131,6 +131,13 @@ class MainActivity : AppCompatActivity() {
         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU -> {
             startActivity(Intent(this, SettingsActivity::class.java))
             return true
+        KeyEvent.KEYCODE_BACK -> {
+            if (intent.getBooleanExtra("MODO_PROTECTOR", false)) {
+            finish()
+            return true
+    }
+            }
+            
         }
         KeyEvent.KEYCODE_DPAD_UP -> {
             elementoEnPantalla?.let { confirmarBorrado(it) }
