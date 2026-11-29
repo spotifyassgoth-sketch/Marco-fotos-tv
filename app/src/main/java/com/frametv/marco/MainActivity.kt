@@ -580,26 +580,7 @@ class MainActivity : AppCompatActivity() {
                 volume = if (silenciarVideos) 0f else 1f
                 setMediaItem(mediaItem)
                 prepare()
-                play()
-            }
-        } else {
-            reproductorVideo?.stop()
-            visorVideo.visibility = View.GONE
-            visorFoto.visibility = View.VISIBLE
-            visorFoto.animate().cancel()
-            visorFoto.scaleX = 1f; visorFoto.scaleY = 1f
-            if (tieneCopiaLocal) {
-                visorFoto.load(archivoLocal) { crossfade(duracionDesvanecimientoMs) }
-            } else {
-                visorFoto.load(item.url) { crossfade(duracionDesvanecimientoMs) }
-            }
-            if (activarZoomSuave) {
-                visorFoto.animate().scaleX(escalaZoomMaximo).scaleY(escalaZoomMaximo)
-                    .setDuration(tiempoPorFotoSegundos * 1000L).start()
-            }
-            handler.postDelayed({ mostrarSiguienteElemento() }, tiempoPorFotoSegundos * 1000L)
-        }
-    }
+               
 
     override fun onDestroy() {
         super.onDestroy()
