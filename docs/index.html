@@ -2,125 +2,225 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Enviar a Marco TV</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#111827" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Marco TV" />
+  <title>Marco Fotos TV</title>
+  <link id="pwaManifest" rel="manifest" />
   <style>
-    body { font-family: system-ui, sans-serif; background: #111827; color: #fff; margin: 0; padding: 20px; display: flex; justify-content: center; }
-    .card { background: #1f2937; padding: 24px; border-radius: 16px; width: 100%; max-width: 420px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
-    h1 { font-size: 22px; margin-top: 0; text-align: center; }
-    label { display: block; margin-top: 14px; font-size: 14px; color: #9ca3af; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #111827; color: #fff; margin: 0; padding: 16px; display: flex; justify-content: center; }
+    .card { background: #1f2937; padding: 22px; border-radius: 18px; width: 100%; max-width: 440px; box-shadow: 0 10px 25px rgba(0,0,0,0.45); }
+    h1 { font-size: 22px; margin: 0 0 4px 0; text-align: center; }
+    .sub { text-align: center; font-size: 13px; color: #9ca3af; margin-bottom: 16px; }
+    label { display: block; margin-top: 14px; font-size: 13px; font-weight: 600; color: #d1d5db; }
     input, button { width: 100%; padding: 12px; margin-top: 6px; border-radius: 10px; border: 1px solid #374151; background: #111827; color: #fff; font-size: 16px; box-sizing: border-box; }
-    button { background: #2563eb; border: none; font-weight: bold; margin-top: 20px; cursor: pointer; }
-    button:disabled { background: #4b5563; }
-    #estado { margin-top: 14px; text-align: center; font-size: 14px; }
-    #vistaPrevia { width: 100%; max-height: 220px; object-fit: contain; margin-top: 12px; border-radius: 10px; display: none; }
+    input:focus { outline: none; border-color: #3b82f6; }
+    button { background: #2563eb; border: none; font-weight: bold; margin-top: 20px; cursor: pointer; transition: background 0.2s; }
+    button:active { background: #1d4ed8; }
+    button:disabled { background: #4b5563; cursor: not-allowed; }
+    #btnInstalar { background: #059669; margin-top: 0; margin-bottom: 14px; display: none; font-size: 14px; padding: 10px; }
+    #estado { margin-top: 14px; text-align: center; font-size: 14px; line-height: 1.4; }
+    #infoArchivos { font-size: 13px; color: #60a5fa; margin-top: 6px; font-weight: 500; }
+    #gridPrevia { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+    .thumb { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: #111827; border: 1px solid #374151; }
+    .thumb-vid { display: flex; align-items: center; justify-content: center; font-size: 22px; background: #0f172a; border-radius: 8px; aspect-ratio: 1; border: 1px solid #374151; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>📺 Enviar a Marco TV</h1>
+    <button id="btnInstalar">📲 Instalar App en tu celular</button>
+    <h1>📺 Marco Fotos TV</h1>
+    <div class="sub">Comparte fotos y videos directo a la pantalla</div>
 
-    <label>Código de tu TV</label>
-    <input type="text" id="codigoTv" value="482-910" placeholder="Ej. 482-910" />
+    <label>Código de la pantalla TV *</label>
+    <input type="text" id="codigoTv" placeholder="Ej. 482-910" autocomplete="off" />
 
-    <label>Elige Foto o Video</label>
-    <input type="file" id="archivo" accept="image/*,video/*" />
-    <img id="vistaPrevia" />
+    <label>Tu nombre *</label>
+    <input type="text" id="nombreUsuario" placeholder="Ej. Ana, Carlos, Mamá..." maxlength="30" />
 
-    <label>Mensaje o pie de foto (opcional)</label>
-    <input type="text" id="mensaje" placeholder="Ej. ¡Saludos desde casa!" maxlength="100" />
+    <label>Elige Fotos o Videos (máximo 10)</label>
+    <input type="file" id="archivo" accept="image/*,video/*" multiple />
+    <div id="infoArchivos"></div>
+    <div id="gridPrevia"></div>
+
+    <label>Comentario (opcional)</label>
+    <input type="text" id="mensaje" placeholder="Ej. ¡Saludos desde casa!" maxlength="90" />
 
     <button id="btnEnviar" onclick="enviar()">Enviar a la TV</button>
     <div id="estado"></div>
   </div>
 
   <script>
-    // =========================================================
-    // PEGA AQUÍ TUS 2 LLAVES DE SUPABASE (entre las comillas)
-    // =========================================================
     const ID_PROYECTO = "jesarxuichbvhsbvjtkl";
     const SUPABASE_URL = "https://" + ID_PROYECTO + ".supabase.co";
-    
     const SUPABASE_KEY = "sb_publishable_8xBXU_ccHSARVhqAlSJqfA_4eQwbOE6";
-    // =========================================================
+    const MAX_ARCHIVOS = 10;
 
-    const inputArchivo = document.getElementById("archivo");
-    const vistaPrevia = document.getElementById("vistaPrevia");
+    // Configurar Manifiesto PWA dinámico para instalar como App
+    const iconoSvg = encodeURIComponent('<svg xmlns="http://w3.org" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#2563eb"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-size="260">📺</text></svg>');
+    const manifestObj = {
+      name: "Marco Fotos TV",
+      short_name: "Marco TV",
+      start_url: location.href,
+      display: "standalone",
+      background_color: "#111827",
+      theme_color: "#111827",
+      icons: [{ src: "data:image/svg+xml," + iconoSvg, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
+    };
+    document.getElementById("pwaManifest").href = URL.createObjectURL(new Blob([JSON.stringify(manifestObj)], { type: "application/json" }));
 
-    inputArchivo.addEventListener("change", () => {
-      const file = inputArchivo.files[0];
-      if (file && file.type.startsWith("image/")) {
-        vistaPrevia.src = URL.createObjectURL(file);
-        vistaPrevia.style.display = "block";
-      } else {
-        vistaPrevia.style.display = "none";
-      }
+    let eventoInstalacion = null;
+    const btnInstalar = document.getElementById("btnInstalar");
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      eventoInstalacion = e;
+      btnInstalar.style.display = "block";
+    });
+    btnInstalar.addEventListener("click", async () => {
+      if (!eventoInstalacion) return;
+      eventoInstalacion.prompt();
+      await eventoInstalacion.userChoice;
+      btnInstalar.style.display = "none";
     });
 
-    async function enviar() {
-      const file = inputArchivo.files[0];
-      const codigo = document.getElementById("codigoTv").value.trim();
-      const mensaje = document.getElementById("mensaje").value.trim();
-      const estado = document.getElementById("estado");
-      const btn = document.getElementById("btnEnviar");
+    // Cargar código TV y nombre guardados en el dispositivo
+    const inputCodigo = document.getElementById("codigoTv");
+    const inputNombre = document.getElementById("nombreUsuario");
+    const params = new URLSearchParams(window.location.search);
 
-      if (!file || !codigo) {
-        estado.innerText = "⚠️ Elige una foto/video y escribe el código de la TV.";
+    inputCodigo.value = params.get("tv") || localStorage.getItem("marco_codigo_tv") || "";
+    inputNombre.value = localStorage.getItem("marco_nombre_usuario") || "";
+
+    const inputArchivo = document.getElementById("archivo");
+    const gridPrevia = document.getElementById("gridPrevia");
+    const infoArchivos = document.getElementById("infoArchivos");
+
+    inputArchivo.addEventListener("change", () => {
+      gridPrevia.innerHTML = "";
+      const files = Array.from(inputArchivo.files);
+
+      if (files.length === 0) {
+        infoArchivos.innerText = "";
         return;
       }
 
+      if (files.length > MAX_ARCHIVOS) {
+        infoArchivos.style.color = "#f87171";
+        infoArchivos.innerText = `⚠️ Seleccionaste ${files.length} archivos. El máximo permitido es ${MAX_ARCHIVOS}.`;
+      } else {
+        infoArchivos.style.color = "#60a5fa";
+        infoArchivos.innerText = `${files.length} archivo(s) listo(s) para enviar`;
+      }
+
+      files.slice(0, MAX_ARCHIVOS).forEach(file => {
+        if (file.type.startsWith("image/")) {
+          const img = document.createElement("img");
+          img.className = "thumb";
+          img.src = URL.createObjectURL(file);
+          gridPrevia.appendChild(img);
+        } else {
+          const div = document.createElement("div");
+          div.className = "thumb-vid";
+          div.innerText = "🎬";
+          gridPrevia.appendChild(div);
+        }
+      });
+    });
+
+    async function enviar() {
+      const files = Array.from(inputArchivo.files);
+      const codigo = inputCodigo.value.trim();
+      const nombre = inputNombre.value.trim();
+      const comentario = document.getElementById("mensaje").value.trim();
+      const estado = document.getElementById("estado");
+      const btn = document.getElementById("btnEnviar");
+
+      if (!codigo) {
+        estado.innerText = "⚠️ Escribe el código de la pantalla TV.";
+        inputCodigo.focus();
+        return;
+      }
+      if (!nombre) {
+        estado.innerText = "⚠️ Escribe tu nombre para que sepan quién envía.";
+        inputNombre.focus();
+        return;
+      }
+      if (files.length === 0) {
+        estado.innerText = "⚠️ Elige al menos una foto o video.";
+        return;
+      }
+      if (files.length > MAX_ARCHIVOS) {
+        estado.innerText = `⚠️ Solo puedes enviar máximo ${MAX_ARCHIVOS} archivos a la vez.`;
+        return;
+      }
+
+      // Guardar preferencias en el celular para futuros envíos
+      localStorage.setItem("marco_codigo_tv", codigo);
+      localStorage.setItem("marco_nombre_usuario", nombre);
+
+      const textoFinalTV = comentario
+        ? `📸 Enviado por ${nombre}: ${comentario}`
+        : `📸 Enviado por ${nombre}`;
+
       btn.disabled = true;
-      estado.innerText = "⏳ Subiendo archivo a la nube...";
+      let enviadosOk = 0;
 
       try {
-        const esVideo = file.type.startsWith("video/");
-        const ext = file.name.split(".").pop();
-        const nombreUnico = `${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          estado.innerText = `⏳ Subiendo ${i + 1} de ${files.length}...`;
 
-        // 1. Subir archivo al bucket 'multimedia'
-        const resUpload = await fetch(`${SUPABASE_URL}/storage/v1/object/multimedia/${nombreUnico}`, {
-          method: "POST",
-          headers: {
-            "apikey": SUPABASE_KEY,
-            "Authorization": `Bearer ${SUPABASE_KEY}`,
-            "Content-Type": file.type
-          },
-          body: file
-        });
+          const esVideo = file.type.startsWith("video/");
+          const ext = file.name.split(".").pop() || (esVideo ? "mp4" : "jpg");
+          const nombreUnico = `${Date.now()}_${i}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
 
-        if (!resUpload.ok) throw new Error("Error subiendo archivo al Storage");
+          const resUpload = await fetch(`${SUPABASE_URL}/storage/v1/object/multimedia/${nombreUnico}`, {
+            method: "POST",
+            headers: {
+              "apikey": SUPABASE_KEY,
+              "Authorization": `Bearer ${SUPABASE_KEY}`,
+              "Content-Type": file.type || "application/octet-stream"
+            },
+            body: file
+          });
 
-        const urlPublica = `${SUPABASE_URL}/storage/v1/object/public/multimedia/${nombreUnico}`;
+          if (!resUpload.ok) throw new Error(`Fallo al subir archivo ${i + 1}`);
 
-        // 2. Registrar el envío en la tabla 'envios'
-        const resDb = await fetch(SUPABASE_URL + "/rest/v1/envios", {
-          method: "POST",
-          headers: {
-            "apikey": SUPABASE_KEY,
-            "Authorization": "Bearer " + SUPABASE_KEY,
-            "Content-Type": "application/json",
-            "Prefer": "return=minimal"
-          },
-          body: JSON.stringify({
-            codigo_tv: codigo,
-            url: urlPublica,
-            es_video: esVideo,
-            mensaje: mensaje
-          })
-        });
+          const urlPublica = `${SUPABASE_URL}/storage/v1/object/public/multimedia/${nombreUnico}`;
 
-        if (!resDb.ok) {
-          const detalle = await resDb.text();
-          throw new Error("DB (" + resDb.status + "): " + detalle);
+          const resDb = await fetch(SUPABASE_URL + "/rest/v1/envios", {
+            method: "POST",
+            headers: {
+              "apikey": SUPABASE_KEY,
+              "Authorization": "Bearer " + SUPABASE_KEY,
+              "Content-Type": "application/json",
+              "Prefer": "return=minimal"
+            },
+            body: JSON.stringify({
+              codigo_tv: codigo,
+              url: urlPublica,
+              es_video: esVideo,
+              mensaje: textoFinalTV
+            })
+          });
+
+          if (!resDb.ok) {
+            const detalle = await resDb.text();
+            throw new Error("DB (" + resDb.status + "): " + detalle);
+          }
+
+          enviadosOk++;
         }
-        
 
-        estado.innerText = "✅ ¡Enviado! Aparecerá en tu TV en unos segundos.";
+        estado.innerText = `✅ ¡Listo! Se enviaron ${enviadosOk} archivo(s) a la TV ${codigo}.`;
         inputArchivo.value = "";
-        vistaPrevia.style.display = "none";
+        gridPrevia.innerHTML = "";
+        infoArchivos.innerText = "";
         document.getElementById("mensaje").value = "";
       } catch (err) {
-        estado.innerText = "❌ Error: " + err.message;
+        estado.innerText = `❌ Se subieron ${enviadosOk} de ${files.length}. Error: ${err.message}`;
       } finally {
         btn.disabled = false;
       }
