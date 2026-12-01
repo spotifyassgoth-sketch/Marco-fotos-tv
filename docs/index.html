@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Marco TV" />
   <title>Marco Fotos TV</title>
-  <link rel="manifest" href="/manifest.json" /> y agrega navigator.serviceWorker.register('/sw.js'); dentro del <script>.
+  <link rel="manifest" href="manifest.json" />
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #111827; color: #fff; margin: 0; padding: 16px; display: flex; justify-content: center; }
     .card { background: #1f2937; padding: 22px; border-radius: 18px; width: 100%; max-width: 440px; box-shadow: 0 10px 25px rgba(0,0,0,0.45); }
@@ -28,6 +28,7 @@
     .thumb-vid { display: flex; align-items: center; justify-content: center; font-size: 22px; background: #0f172a; border-radius: 8px; aspect-ratio: 1; border: 1px solid #374151; }
   </style>
 </head>
+
 <body>
   <div class="card">
     <button id="btnInstalar">📲 Instalar App en tu celular</button>
@@ -58,18 +59,9 @@
     const SUPABASE_KEY = "sb_publishable_8xBXU_ccHSARVhqAlSJqfA_4eQwbOE6";
     const MAX_ARCHIVOS = 10;
 
-    // Configurar Manifiesto PWA dinámico para instalar como App
-    const iconoSvg = encodeURIComponent('<svg xmlns="http://w3.org" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#2563eb"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-size="260">📺</text></svg>');
-    const manifestObj = {
-      name: "Marco Fotos TV",
-      short_name: "Marco TV",
-      start_url: location.href,
-      display: "standalone",
-      background_color: "#111827",
-      theme_color: "#111827",
-      icons: [{ src: "data:image/svg+xml," + iconoSvg, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
-    };
-    document.getElementById("pwaManifest").href = URL.createObjectURL(new Blob([JSON.stringify(manifestObj)], { type: "application/json" }));
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
 
     let eventoInstalacion = null;
     const btnInstalar = document.getElementById("btnInstalar");
@@ -85,7 +77,6 @@
       btnInstalar.style.display = "none";
     });
 
-    // Cargar código TV y nombre guardados en el dispositivo
     const inputCodigo = document.getElementById("codigoTv");
     const inputNombre = document.getElementById("nombreUsuario");
     const params = new URLSearchParams(window.location.search);
@@ -156,7 +147,6 @@
         return;
       }
 
-      // Guardar preferencias en el celular para futuros envíos
       localStorage.setItem("marco_codigo_tv", codigo);
       localStorage.setItem("marco_nombre_usuario", nombre);
 
