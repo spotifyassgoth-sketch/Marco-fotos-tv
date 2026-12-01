@@ -12,6 +12,7 @@
         android:required="true" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     
+    
 
     <application
         android:label="Marco Fotos TV"
