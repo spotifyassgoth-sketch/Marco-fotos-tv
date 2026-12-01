@@ -24,7 +24,7 @@ class MarcoDreamService : DreamService() {
             PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
             "MarcoTV:WakeUp"
         )
-        wakeLock.acquire(10000L) // Mantiene despierto 10 seg mientras abre MainActivity
+        wakeLock.acquire(10000L)
 
         val intent = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
