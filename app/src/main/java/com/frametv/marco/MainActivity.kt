@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -48,8 +49,10 @@ class MainActivity : AppCompatActivity() {
     private var escalaZoomMaximo: Float = 1.12f
     private var modoAjusteVisual: ModoAjuste = ModoAjuste.AJUSTAR_COMPLETA
     private var silenciarVideos: Boolean = false
+    private var modoAleatorio: Boolean = false
     private var posicionRelojYCodigo: PosicionInfo = PosicionInfo.ABAJO_IZQUIERDA
 
+    private val listaOriginal = mutableListOf<ElementoMarco>()
     private val listaMultimedia = mutableListOf<ElementoMarco>()
     private var indiceActual = 0
     private var elementoEnPantalla: ElementoMarco? = null
@@ -70,10 +73,9 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
-        setShowWhenLocked(true)
-        setTurnScreenOn(true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
         }
 
         cargarPreferencias()
@@ -127,13 +129,25 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        val aleatorioAnterior = modoAleatorio
         cargarPreferencias()
         aplicarAjustesVisuales()
+        if (aleatorioAnterior != modoAleatorio && listaOriginal.isNotEmpty()) {
+            reconstruirListaReproduccion(mantenerActual = true)
+        }
     }
-        override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU -> {
                 startActivity(Intent(this, SettingsActivity::class.java))
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (listaMultimedia.isNotEmpty()) mostrarSiguienteElemento()
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                if (listaMultimedia.isNotEmpty()) mostrarElementoAnterior()
                 return true
             }
             KeyEvent.KEYCODE_DPAD_UP -> {
@@ -155,6 +169,7 @@ class MainActivity : AppCompatActivity() {
         tiempoPorFotoSegundos = p.getInt(MainSettingsFragment.KEY_TIEMPO, 8)
         activarZoomSuave = p.getBoolean(MainSettingsFragment.KEY_ZOOM, true)
         silenciarVideos = p.getBoolean(MainSettingsFragment.KEY_SILENCIO, false)
+        modoAleatorio = p.getBoolean(MainSettingsFragment.KEY_ALEATORIO, false)
         modoAjusteVisual = ModoAjuste.valueOf(p.getString(MainSettingsFragment.KEY_AJUSTE, "AJUSTAR_COMPLETA")!!)
         posicionRelojYCodigo = PosicionInfo.valueOf(p.getString(MainSettingsFragment.KEY_POSICION, "ABAJO_IZQUIERDA")!!)
         val mb = p.getInt(MainSettingsFragment.KEY_CACHE_MB, 300)
@@ -191,6 +206,18 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun reconstruirListaReproduccion(mantenerActual: Boolean = false) {
+        listaMultimedia.clear()
+        listaMultimedia.addAll(listaOriginal)
+        if (modoAleatorio && listaMultimedia.size > 1) {
+            listaMultimedia.shuffle()
+        }
+        if (mantenerActual && elementoEnPantalla != null) {
+            val pos = listaMultimedia.indexOfFirst { it.id == elementoEnPantalla?.id }
+            indiceActual = if (pos >= 0) (pos + 1) % listaMultimedia.size else 0
+        }
+    }
+
     private fun iniciarSincronizacionNube() {
         val tareaSync = object : Runnable {
             override fun run() {
@@ -224,13 +251,23 @@ class MainActivity : AppCompatActivity() {
                 descargarArchivosFaltantes(nuevos)
             }
             runOnUiThread {
-                val estabaVacia = listaMultimedia.isEmpty()
+                val estabaVacia = listaOriginal.isEmpty()
                 val nadaEnPantalla = visorFoto.drawable == null && visorVideo.visibility != View.VISIBLE
-                if (nuevos.size != listaMultimedia.size || nadaEnPantalla) {
-                    listaMultimedia.clear(); listaMultimedia.addAll(nuevos)
+                if (nuevos.size != listaOriginal.size || nadaEnPantalla) {
+                    listaOriginal.clear()
+                    listaOriginal.addAll(nuevos)
+                    reconstruirListaReproduccion(mantenerActual = false)
                     actualizarTextoEstado()
                     if (listaMultimedia.isNotEmpty()) {
-                        indiceActual = if (estabaVacia || nadaEnPantalla) 0 else listaMultimedia.size - 1
+                        if (estabaVacia || nadaEnPantalla) {
+                            indiceActual = 0
+                        } else if (!modoAleatorio) {
+                            indiceActual = listaMultimedia.size - 1
+                        } else {
+                            val nuevoReciente = nuevos.last()
+                            val idxNuevo = listaMultimedia.indexOfFirst { it.id == nuevoReciente.id }
+                            indiceActual = if (idxNuevo >= 0) idxNuevo else 0
+                        }
                         mostrarSiguienteElemento()
                     }
                 }
@@ -321,6 +358,7 @@ class MainActivity : AppCompatActivity() {
 
                 runOnUiThread {
                     File(carpetaCache, nombreArchivo).delete()
+                    listaOriginal.removeAll { it.id == item.id }
                     listaMultimedia.removeAll { it.id == item.id }
                     actualizarTextoEstado()
                     Toast.makeText(this, "Recuerdo eliminado", Toast.LENGTH_SHORT).show()
@@ -340,13 +378,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun mostrarElementoAnterior() {
+        if (listaMultimedia.isEmpty()) return
+        val total = listaMultimedia.size
+        indiceActual = ((indiceActual - 2) % total + total) % total
+        mostrarSiguienteElemento()
+    }
+
     private fun mostrarSiguienteElemento() {
         if (listaMultimedia.isEmpty()) return
         handler.removeCallbacksAndMessages(null)
-        if (indiceActual >= listaMultimedia.size) indiceActual = 0
+        if (indiceActual >= listaMultimedia.size) {
+            if (modoAleatorio && listaMultimedia.size > 1) {
+                listaMultimedia.shuffle()
+            }
+            indiceActual = 0
+        }
         val item = listaMultimedia[indiceActual]
         elementoEnPantalla = item
-        indiceActual = (indiceActual + 1) % listaMultimedia.size
+        indiceActual += 1
 
         val archivoLocal = File(carpetaCache, item.url.substringAfterLast("/"))
         val tieneCopiaLocal = archivoLocal.exists() && archivoLocal.length() > 1024
