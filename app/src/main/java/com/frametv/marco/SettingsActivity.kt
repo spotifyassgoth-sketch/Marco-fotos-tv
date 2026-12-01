@@ -15,6 +15,7 @@ class SettingsActivity : FragmentActivity() {
         }
     }
 }
+
 class MainSettingsFragment : GuidedStepSupportFragment() {
 
     companion object {
@@ -25,6 +26,7 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
         const val KEY_POSICION = "posicion_reloj"
         const val KEY_SILENCIO = "silenciar_video"
         const val KEY_CACHE_MB = "limite_cache_mb"
+        const val KEY_ALEATORIO = "modo_aleatorio"
 
         private const val ID_TIEMPO = 1L
         private const val ID_ZOOM = 2L
@@ -34,6 +36,7 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
         private const val ID_CERRAR = 6L
         private const val ID_CACHE = 7L
         private const val ID_PROTECTOR = 8L
+        private const val ID_ALEATORIO = 9L
     }
 
     private val tiempos = listOf(5, 8, 15, 30, 60)
@@ -44,7 +47,7 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
     private val nombresPosicion = listOf("Abajo izquierda", "Abajo derecha", "Arriba izquierda", "Arriba derecha", "Oculto")
 
     override fun onCreateGuidance(savedInstanceState: Bundle?): GuidanceStylist.Guidance {
-        return GuidanceStylist.Guidance("Ajustes del Marco", "Usa flechas y OK para cambiar", "Marco Fotos TV v3.0", null)
+        return GuidanceStylist.Guidance("Ajustes del Marco", "Usa flechas y OK para cambiar", "Marco Fotos TV v4.1", null)
     }
 
     override fun onCreateActions(actions: MutableList<GuidedAction>, savedInstanceState: Bundle?) {
@@ -54,18 +57,21 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
         val a = p.getString(KEY_AJUSTE, "AJUSTAR_COMPLETA")
         val pos = p.getString(KEY_POSICION, "ABAJO_IZQUIERDA")
         val sil = p.getBoolean(KEY_SILENCIO, false)
+        val aleat = p.getBoolean(KEY_ALEATORIO, false)
+        val mb = p.getInt(KEY_CACHE_MB, 300)
 
         actions.add(crearAccion(ID_TIEMPO, "Tiempo por foto", "$t segundos"))
+        actions.add(crearAccion(ID_ALEATORIO, "Orden de reproducción", if (aleat) "Aleatorio" else "Cronológico"))
         actions.add(crearAccion(ID_ZOOM, "Zoom suave en fotos", if (z) "Activado" else "Desactivado"))
         actions.add(crearAccion(ID_AJUSTE, "Modo de ajuste", nombresAjuste[ajustes.indexOf(a).coerceAtLeast(0)]))
         actions.add(crearAccion(ID_POSICION, "Posición reloj y código", nombresPosicion[posiciones.indexOf(pos).coerceAtLeast(0)]))
         actions.add(crearAccion(ID_SILENCIO, "Audio de videos", if (sil) "Silenciado" else "Con sonido"))
-        val mb = p.getInt(KEY_CACHE_MB, 300)
         actions.add(crearAccion(ID_CACHE, "Límite caché offline", "$mb MB"))
         actions.add(crearAccion(ID_PROTECTOR, "Protector de pantalla TV", "Activar Marco Fotos en Android TV"))
         actions.add(crearAccion(ID_CERRAR, "Guardar y volver", "Regresar a las fotos"))
     }
-        private fun crearAccion(id: Long, titulo: String, desc: String): GuidedAction {
+
+    private fun crearAccion(id: Long, titulo: String, desc: String): GuidedAction {
         return GuidedAction.Builder(requireContext()).id(id).title(titulo).description(desc).build()
     }
 
@@ -78,6 +84,11 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
                 val sig = tiempos[(tiempos.indexOf(p.getInt(KEY_TIEMPO, 8)) + 1) % tiempos.size]
                 ed.putInt(KEY_TIEMPO, sig).apply()
                 action.description = "$sig segundos"
+            }
+            ID_ALEATORIO -> {
+                val nuevo = !p.getBoolean(KEY_ALEATORIO, false)
+                ed.putBoolean(KEY_ALEATORIO, nuevo).apply()
+                action.description = if (nuevo) "Aleatorio" else "Cronológico"
             }
             ID_ZOOM -> {
                 val nuevo = !p.getBoolean(KEY_ZOOM, true)
@@ -100,20 +111,19 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
                 action.description = if (nuevo) "Silenciado" else "Con sonido"
             }
             ID_CACHE -> {
-            val actual = p.getInt(KEY_CACHE_MB, 300)
-            val sig = limitesCache[(limitesCache.indexOf(actual) + 1) % limitesCache.size]
-            ed.putInt(KEY_CACHE_MB, sig).apply()
-            action.description = "$sig MB"
+                val actual = p.getInt(KEY_CACHE_MB, 300)
+                val sig = limitesCache[(limitesCache.indexOf(actual) + 1) % limitesCache.size]
+                ed.putInt(KEY_CACHE_MB, sig).apply()
+                action.description = "$sig MB"
             }
             ID_PROTECTOR -> {
-            try {
-            startActivity(android.content.Intent(android.provider.Settings.ACTION_DREAM_SETTINGS))
-            } catch (_: Exception) {
-            startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS))
+                try {
+                    startActivity(android.content.Intent(android.provider.Settings.ACTION_DREAM_SETTINGS))
+                } catch (_: Exception) {
+                    startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS))
+                }
+                return
             }
-            return
-            }
-            
             ID_CERRAR -> { activity?.finish(); return }
         }
         notifyActionChanged(findActionPositionById(action.id))
