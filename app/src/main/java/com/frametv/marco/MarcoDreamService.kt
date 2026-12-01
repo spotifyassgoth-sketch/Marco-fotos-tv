@@ -5,10 +5,13 @@ import android.service.dreams.DreamService
 
 class MarcoDreamService : DreamService() {
     override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        isInteractive = false
-        isFullscreen = true
-    }
+    super.onAttachedToWindow()
+    isInteractive = true
+    isFullscreen = true
+    isScreenBright = true
+    window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+}
+
 
     override fun onDreamingStarted() {
         super.onDreamingStarted()
