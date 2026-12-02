@@ -1,7 +1,9 @@
 package com.frametv.marco
 
+import android.app.AlertDialog
 import android.content.Context
 import android.os.Bundle
+import android.widget.EditText
 import androidx.fragment.app.FragmentActivity
 import androidx.leanback.app.GuidedStepSupportFragment
 import androidx.leanback.widget.GuidanceStylist
@@ -27,6 +29,7 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
         const val KEY_SILENCIO = "silenciar_video"
         const val KEY_CACHE_MB = "limite_cache_mb"
         const val KEY_ALEATORIO = "modo_aleatorio"
+        const val KEY_CODIGO_TV = "codigo_unico_tv"
 
         private const val ID_TIEMPO = 1L
         private const val ID_ZOOM = 2L
@@ -37,6 +40,7 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
         private const val ID_CACHE = 7L
         private const val ID_PROTECTOR = 8L
         private const val ID_ALEATORIO = 9L
+        private const val ID_CODIGO_TV = 10L
     }
 
     private val tiempos = listOf(5, 8, 15, 30, 60)
@@ -47,11 +51,12 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
     private val nombresPosicion = listOf("Abajo izquierda", "Abajo derecha", "Arriba izquierda", "Arriba derecha", "Oculto")
 
     override fun onCreateGuidance(savedInstanceState: Bundle?): GuidanceStylist.Guidance {
-        return GuidanceStylist.Guidance("Ajustes del Marco", "Usa flechas y OK para cambiar", "Marco Fotos TV v4.1", null)
+        return GuidanceStylist.Guidance("Ajustes del Marco", "Usa flechas y OK para cambiar", "Marco Fotos TV v4.2", null)
     }
 
     override fun onCreateActions(actions: MutableList<GuidedAction>, savedInstanceState: Bundle?) {
         val p = requireContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val cod = p.getString(KEY_CODIGO_TV, "482-910") ?: "482-910"
         val t = p.getInt(KEY_TIEMPO, 8)
         val z = p.getBoolean(KEY_ZOOM, true)
         val a = p.getString(KEY_AJUSTE, "AJUSTAR_COMPLETA")
@@ -60,6 +65,7 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
         val aleat = p.getBoolean(KEY_ALEATORIO, false)
         val mb = p.getInt(KEY_CACHE_MB, 300)
 
+        actions.add(crearAccion(ID_CODIGO_TV, "Código de esta TV", "$cod (OK para cambiar)"))
         actions.add(crearAccion(ID_TIEMPO, "Tiempo por foto", "$t segundos"))
         actions.add(crearAccion(ID_ALEATORIO, "Orden de reproducción", if (aleat) "Aleatorio" else "Cronológico"))
         actions.add(crearAccion(ID_ZOOM, "Zoom suave en fotos", if (z) "Activado" else "Desactivado"))
@@ -80,6 +86,35 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
         val ed = p.edit()
 
         when (action.id) {
+            ID_CODIGO_TV -> {
+                val input = EditText(requireContext()).apply {
+                    setText(p.getString(KEY_CODIGO_TV, ""))
+                    hint = "Ej. 482-910"
+                }
+                AlertDialog.Builder(requireContext())
+                    .setTitle("Código de esta pantalla")
+                    .setMessage("Escribe un código único para esta TV o genera uno nuevo:")
+                    .setView(input)
+                    .setPositiveButton("Guardar") { _, _ ->
+                        val nuevo = input.text.toString().trim()
+                        if (nuevo.isNotEmpty()) {
+                            ed.putString(KEY_CODIGO_TV, nuevo).apply()
+                            action.description = "$nuevo (OK para cambiar)"
+                            notifyActionChanged(findActionPositionById(action.id))
+                        }
+                    }
+                    .setNeutralButton("Generar nuevo") { _, _ ->
+                        val p1 = (100..999).random()
+                        val p2 = (100..999).random()
+                        val generado = "$p1-$p2"
+                        ed.putString(KEY_CODIGO_TV, generado).apply()
+                        action.description = "$generado (OK para cambiar)"
+                        notifyActionChanged(findActionPositionById(action.id))
+                    }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+                return
+            }
             ID_TIEMPO -> {
                 val sig = tiempos[(tiempos.indexOf(p.getInt(KEY_TIEMPO, 8)) + 1) % tiempos.size]
                 ed.putInt(KEY_TIEMPO, sig).apply()
