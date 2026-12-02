@@ -38,7 +38,7 @@ data class ElementoMarco(val id: Long, val url: String, val esVideo: Boolean = f
 
 class MainActivity : AppCompatActivity() {
 
-    private val codigoEstaTV = "482-910"
+    private var codigoEstaTV = "482-910"
     private val idProyecto = "jesarxuichbvhsbvjtkl"
     private val supabaseUrl = "https://$idProyecto.supabase.co"
     private val supabaseKey = "sb_publishable_8xBXU_ccHSARVhqAlSJqfA_4eQwbOE6"
@@ -127,15 +127,25 @@ class MainActivity : AppCompatActivity() {
         iniciarSincronizacionNube()
     }
 
-    override fun onResume() {
+        override fun onResume() {
         super.onResume()
         val aleatorioAnterior = modoAleatorio
+        val codigoAnterior = codigoEstaTV
         cargarPreferencias()
         aplicarAjustesVisuales()
-        if (aleatorioAnterior != modoAleatorio && listaOriginal.isNotEmpty()) {
+        if (codigoAnterior != codigoEstaTV) {
+            listaOriginal.clear()
+            listaMultimedia.clear()
+            visorFoto.setImageDrawable(null)
+            visorVideo.visibility = View.GONE
+            textoMensaje.visibility = View.GONE
+            actualizarTextoEstado()
+            descargarListaDesdeSupabase()
+        } else if (aleatorioAnterior != modoAleatorio && listaOriginal.isNotEmpty()) {
             reconstruirListaReproduccion(mantenerActual = true)
         }
     }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU -> {
@@ -164,8 +174,17 @@ class MainActivity : AppCompatActivity() {
         return super.onKeyDown(keyCode, event)
     }
 
-    private fun cargarPreferencias() {
+        private fun cargarPreferencias() {
         val p = getSharedPreferences(MainSettingsFragment.PREFS_NAME, Context.MODE_PRIVATE)
+        var codGuardado = p.getString(MainSettingsFragment.KEY_CODIGO_TV, null)
+        if (codGuardado.isNullOrEmpty()) {
+            val p1 = (100..999).random()
+            val p2 = (100..999).random()
+            codGuardado = "$p1-$p2"
+            p.edit().putString(MainSettingsFragment.KEY_CODIGO_TV, codGuardado).apply()
+        }
+        codigoEstaTV = codGuardado
+
         tiempoPorFotoSegundos = p.getInt(MainSettingsFragment.KEY_TIEMPO, 8)
         activarZoomSuave = p.getBoolean(MainSettingsFragment.KEY_ZOOM, true)
         silenciarVideos = p.getBoolean(MainSettingsFragment.KEY_SILENCIO, false)
@@ -175,6 +194,7 @@ class MainActivity : AppCompatActivity() {
         val mb = p.getInt(MainSettingsFragment.KEY_CACHE_MB, 300)
         limiteCacheBytes = mb.toLong() * 1024 * 1024
     }
+
 
     private fun aplicarAjustesVisuales() {
         visorFoto.scaleType = when (modoAjusteVisual) {
