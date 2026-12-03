@@ -127,13 +127,16 @@ class MainActivity : AppCompatActivity() {
         iniciarSincronizacionNube()
     }
 
-        override fun onResume() {
+            override fun onResume() {
         super.onResume()
         val aleatorioAnterior = modoAleatorio
         val codigoAnterior = codigoEstaTV
         cargarPreferencias()
         aplicarAjustesVisuales()
         if (codigoAnterior != codigoEstaTV) {
+            carpetaCache.listFiles()?.forEach { it.delete() }
+            getSharedPreferences("MarcoCachePrefs", Context.MODE_PRIVATE).edit().clear().apply()
+            cacheLlena = false
             listaOriginal.clear()
             listaMultimedia.clear()
             visorFoto.setImageDrawable(null)
@@ -145,6 +148,7 @@ class MainActivity : AppCompatActivity() {
             reconstruirListaReproduccion(mantenerActual = true)
         }
     }
+
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         when (keyCode) {
@@ -296,8 +300,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun descargarListaDesdeSupabase() {
+        private fun descargarListaDesdeSupabase() {
         thread {
             try {
+                limpiarExpiradosEnSupabase()
                 val endpoint = "$supabaseUrl/rest/v1/envios?codigo_tv=eq.$codigoEstaTV&order=created_at.asc"
                 val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
@@ -311,6 +317,45 @@ class MainActivity : AppCompatActivity() {
                 }
             } catch (_: Exception) {}
         }
+    }
+
+    private fun limpiarExpiradosEnSupabase() {
+        try {
+            val hace6MesesMs = System.currentTimeMillis() - (180L * 24 * 60 * 60 * 1000)
+            val sdf = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
+                timeZone = java.util.TimeZone.getTimeZone("UTC")
+            }
+            val fechaLimite = sdf.format(java.util.Date(hace6MesesMs))
+
+            val urlViejos = "$supabaseUrl/rest/v1/envios?created_at=lt.$fechaLimite"
+            val conn = (URL(urlViejos).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("apikey", supabaseKey)
+                setRequestProperty("Authorization", "Bearer $supabaseKey")
+            }
+            if (conn.responseCode == 200) {
+                val arr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val id = obj.getLong("id")
+                    val nombreArchivo = obj.getString("url").substringAfterLast("/")
+
+                    (URL("$supabaseUrl/rest/v1/envios?id=eq.$id").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "DELETE"
+                        setRequestProperty("apikey", supabaseKey)
+                        setRequestProperty("Authorization", "Bearer $supabaseKey")
+                    }.responseCode
+
+                    (URL("$supabaseUrl/storage/v1/object/multimedia/$nombreArchivo").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "DELETE"
+                        setRequestProperty("apikey", supabaseKey)
+                        setRequestProperty("Authorization", "Bearer $supabaseKey")
+                    }.responseCode
+                }
+            }
+        } catch (_: Exception) {}
+    }
+
     }
         private fun descargarArchivosFaltantes(lista: List<ElementoMarco>) {
         thread {
