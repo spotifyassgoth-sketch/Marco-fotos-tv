@@ -299,7 +299,6 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    private fun descargarListaDesdeSupabase() {
         private fun descargarListaDesdeSupabase() {
         thread {
             try {
