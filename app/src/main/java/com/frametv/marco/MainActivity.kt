@@ -355,7 +355,6 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    }
         private fun descargarArchivosFaltantes(lista: List<ElementoMarco>) {
         thread {
             var espacioUsado = carpetaCache.listFiles()?.sumOf { it.length() } ?: 0L
