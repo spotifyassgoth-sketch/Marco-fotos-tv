@@ -159,28 +159,34 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
             KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                if (listaMultimedia.isNotEmpty()) mostrarSiguienteElemento()
-                return true
-            }
-            KeyEvent.KEYCODE_DPAD_LEFT -> {
-                if (listaMultimedia.isNotEmpty()) mostrarElementoAnterior()
-                return true
-            }
-            KeyEvent.KEYCODE_DPAD_UP -> {
-            estaPausado = !estaPausado
-                if (estaPausado) {
-                Toast.makeText(this, "⏸️ Pausado", Toast.LENGTH_SHORT).show()
-                exoPlayer?.pause()
-                } else {
-                Toast.makeText(this, "▶️ Reanudado", Toast.LENGTH_SHORT).show()
-                if (exoPlayer?.isPlaying == false && exoPlayer?.playbackState == androidx.media3.common.Player.STATE_READY) {
-                exoPlayer?.play()
-                } else {
-                programarSiguiente()
-                }
-                }
-                return true
-                }
+    estaPausado = false
+    if (listaMultimedia.isNotEmpty()) mostrarSiguienteElemento()
+    return true
+}
+KeyEvent.KEYCODE_DPAD_LEFT -> {
+    estaPausado = false
+    if (listaMultimedia.isNotEmpty()) mostrarElementoAnterior()
+    return true
+}
+KeyEvent.KEYCODE_DPAD_UP -> {
+    if (listaMultimedia.isEmpty()) return true
+    estaPausado = !estaPausado
+    if (estaPausado) {
+        Toast.makeText(this, "⏸️ Pausado", Toast.LENGTH_SHORT).show()
+        handler.removeCallbacksAndMessages(null)
+        visorFoto.animate().cancel()
+        reproductorVideo?.pause()
+    } else {
+        Toast.makeText(this, "▶️ Reanudado", Toast.LENGTH_SHORT).show()
+        if (elementoEnPantalla?.esVideo == true) {
+            reproductorVideo?.play()
+        } else {
+            handler.postDelayed({ mostrarSiguienteElemento() }, tiempoPorFotoSegundos * 1000L)
+        }
+    }
+    return true
+}
+
             KeyEvent.KEYCODE_DPAD_DOWN -> {
             elementoEnPantalla?.let { confirmarBorrado(it) }
             return true
@@ -409,11 +415,14 @@ class MainActivity : AppCompatActivity() {
             .setMessage("¿Seguro que quieres borrar este elemento de la TV y de la nube?")
             .setPositiveButton("Sí, eliminar") { _, _ -> eliminarDeSupabase(item) }
             .setNegativeButton("Cancelar") { _, _ ->
-                if (item.esVideo) reproductorVideo?.play() else mostrarSiguienteElemento()
-            }
-            .setOnCancelListener {
-                if (item.esVideo) reproductorVideo?.play() else mostrarSiguienteElemento()
-            }
+    estaPausado = false
+    if (item.esVideo) reproductorVideo?.play() else handler.postDelayed({ mostrarSiguienteElemento() }, tiempoPorFotoSegundos * 1000L)
+}
+.setOnCancelListener {
+    estaPausado = false
+    if (item.esVideo) reproductorVideo?.play() else handler.postDelayed({ mostrarSiguienteElemento() }, tiempoPorFotoSegundos * 1000L)
+}
+
             .show()
     }
 
@@ -466,14 +475,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun mostrarSiguienteElemento() {
-        if (listaMultimedia.isEmpty()) return
-        handler.removeCallbacksAndMessages(null)
-        if (indiceActual >= listaMultimedia.size) {
-            if (modoAleatorio && listaMultimedia.size > 1) {
-                listaMultimedia.shuffle()
-            }
-            indiceActual = 0
-        }
+    if (listaMultimedia.isEmpty()) return
+    estaPausado = false
+    handler.removeCallbacksAndMessages(null)
+
         val item = listaMultimedia[indiceActual]
         elementoEnPantalla = item
         indiceActual += 1
