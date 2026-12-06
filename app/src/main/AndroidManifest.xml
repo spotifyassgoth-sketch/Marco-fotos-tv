@@ -15,12 +15,14 @@
     
 
     <application
-             android:label="Marco Fotos TV"
-     android:banner="@drawable/tv_banner"
-     android:icon="@drawable/ic_launcher_marco"
-     android:supportsRtl="true"
-     android:theme="@style/Theme.AppCompat.NoActionBar"
-     tools:replace="android:banner">
+                     android:label="Marco Fotos TV"
+        android:banner="@drawable/tv_banner"
+        android:icon="@drawable/ic_launcher_marco"
+        android:roundIcon="@drawable/ic_launcher_marco"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.AppCompat.NoActionBar"
+        tools:replace="android:icon,android:roundIcon,android:banner">
+
 
 
         <activity
