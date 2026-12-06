@@ -41,6 +41,7 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
         private const val ID_PROTECTOR = 8L
         private const val ID_ALEATORIO = 9L
         private const val ID_CODIGO_TV = 10L
+        private const val ID_GUIA_ADB = 11L
     }
 
     private val tiempos = listOf(5, 8, 15, 30, 60)
@@ -51,7 +52,7 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
     private val nombresPosicion = listOf("Abajo izquierda", "Abajo derecha", "Arriba izquierda", "Arriba derecha", "Oculto")
 
     override fun onCreateGuidance(savedInstanceState: Bundle?): GuidanceStylist.Guidance {
-        return GuidanceStylist.Guidance("Ajustes del Marco", "Usa flechas y OK para cambiar", "Marco Fotos TV v4.2", null)
+        return GuidanceStylist.Guidance("Ajustes del Marco", "Usa flechas y OK para cambiar", "Marco Fotos TV v4.5", null)
     }
 
     override fun onCreateActions(actions: MutableList<GuidedAction>, savedInstanceState: Bundle?) {
@@ -74,6 +75,7 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
         actions.add(crearAccion(ID_SILENCIO, "Audio de videos", if (sil) "Silenciado" else "Con sonido"))
         actions.add(crearAccion(ID_CACHE, "Límite caché offline", "$mb MB"))
         actions.add(crearAccion(ID_PROTECTOR, "Protector de pantalla TV", "Activar Marco Fotos en Android TV"))
+        actions.add(crearAccion(ID_GUIA_ADB, "Guía: Salvapantallas y ADB", "Ver comandos para Android TV y Fire TV"))
         actions.add(crearAccion(ID_CERRAR, "Guardar y volver", "Regresar a las fotos"))
     }
 
@@ -157,6 +159,34 @@ class MainSettingsFragment : GuidedStepSupportFragment() {
                 } catch (_: Exception) {
                     startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS))
                 }
+                return
+            }
+            ID_GUIA_ADB -> {
+                val instrucciones = """
+                    1. Activa 'Depuración USB / ADB' en Opciones para desarrolladores de tu TV.
+                    2. Conéctate por app ADB (ej. ADB TV o Bugjaeger) a la IP de tu TV.
+                    3. Ejecuta los comandos sin escribir 'adb shell':
+
+                    📺 ANDROID TV / GOOGLE TV:
+                    settings put secure screensaver_enabled 1
+                    settings put secure screensaver_components com.frametv.marco/.MarcoDreamService
+                    settings put system screen_off_timeout 300000
+                    settings put secure sleep_timeout 2147483647
+
+                    🔥 AMAZON FIRE TV STICK:
+                    settings put secure screensaver_enabled 1
+                    settings put secure screensaver_components com.frametv.marco/.MarcoDreamService
+                    settings put system screen_off_timeout 300000
+                    settings put secure sleep_timeout 0
+
+                    (300000 ms = 5 minutos de espera antes de iniciar el marco).
+                """.trimIndent()
+
+                AlertDialog.Builder(requireContext())
+                    .setTitle("Configurar Salvapantallas")
+                    .setMessage(instrucciones)
+                    .setPositiveButton("Entendido", null)
+                    .show()
                 return
             }
             ID_CERRAR -> { activity?.finish(); return }
