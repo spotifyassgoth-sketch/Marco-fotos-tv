@@ -17,8 +17,8 @@
     <application
                      android:label="Marco Fotos TV"
         android:banner="@drawable/tv_banner"
-        android:icon="@drawable/ic_launcher_marco"
-        android:roundIcon="@drawable/ic_launcher_marco"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round""
         android:supportsRtl="true"
         android:theme="@style/Theme.AppCompat.NoActionBar"
         tools:replace="android:icon,android:roundIcon,android:banner">
