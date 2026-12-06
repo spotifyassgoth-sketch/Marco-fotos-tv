@@ -59,6 +59,8 @@ class MainActivity : AppCompatActivity() {
     private var limiteCacheBytes = 300L * 1024 * 1024
     private var cacheLlena = false
     private lateinit var carpetaCache: File
+    private var estaPausado = false
+    
 
     private val handler = Handler(Looper.getMainLooper())
     private val handlerSync = Handler(Looper.getMainLooper())
@@ -165,8 +167,23 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
             KeyEvent.KEYCODE_DPAD_UP -> {
-                elementoEnPantalla?.let { confirmarBorrado(it) }
+            estaPausado = !estaPausado
+                if (estaPausado) {
+                Toast.makeText(this, "⏸️ Pausado", Toast.LENGTH_SHORT).show()
+                exoPlayer?.pause()
+                } else {
+                Toast.makeText(this, "▶️ Reanudado", Toast.LENGTH_SHORT).show()
+                if (exoPlayer?.isPlaying == false && exoPlayer?.playbackState == androidx.media3.common.Player.STATE_READY) {
+                exoPlayer?.play()
+                } else {
+                programarSiguiente()
+                }
+                }
                 return true
+                }
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+            elementoEnPantalla?.let { confirmarBorrado(it) }
+            return true
             }
             KeyEvent.KEYCODE_BACK -> {
                 if (intent.getBooleanExtra("MODO_PROTECTOR", false)) {
