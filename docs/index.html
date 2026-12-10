@@ -147,6 +147,13 @@
         return;
       }
 
+            const videoMuyPesado = files.find(f => f.type.startsWith("video/") && f.size > MAX_VIDEO_BYTES);
+      if (videoMuyPesado) {
+        const pesoMb = (videoMuyPesado.size / (1024 * 1024)).toFixed(1);
+        estado.innerText = `⚠️ El video "${videoMuyPesado.name}" pesa ${pesoMb} MB. El máximo permitido es ${MAX_VIDEO_MB} MB.`;
+        return;
+      }
+
       localStorage.setItem("marco_codigo_tv", codigo);
       localStorage.setItem("marco_nombre_usuario", nombre);
 
@@ -159,11 +166,20 @@
 
       try {
         for (let i = 0; i < files.length; i++) {
-          const file = files[i];
-          estado.innerText = `⏳ Subiendo ${i + 1} de ${files.length}...`;
+          const fileOriginal = files[i];
+          const esVideo = fileOriginal.type.startsWith("video/");
+          let archivoSubir = fileOriginal;
+          let tipoContenido = fileOriginal.type || "application/octet-stream";
+          let ext = fileOriginal.name.split(".").pop() || (esVideo ? "mp4" : "jpg");
 
-          const esVideo = file.type.startsWith("video/");
-          const ext = file.name.split(".").pop() || (esVideo ? "mp4" : "jpg");
+          if (!esVideo && fileOriginal.type.startsWith("image/")) {
+            estado.innerText = `🪄 Optimizando foto ${i + 1} de ${files.length}...`;
+            archivoSubir = await comprimirImagen(fileOriginal, MAX_LADO_FOTO, CALIDAD_FOTO);
+            tipoContenido = "image/jpeg";
+            ext = "jpg";
+          }
+
+          estado.innerText = `⏳ Subiendo ${i + 1} de ${files.length}...`;
           const nombreUnico = `${Date.now()}_${i}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
 
           const resUpload = await fetch(`${SUPABASE_URL}/storage/v1/object/multimedia/${nombreUnico}`, {
@@ -171,9 +187,9 @@
             headers: {
               "apikey": SUPABASE_KEY,
               "Authorization": `Bearer ${SUPABASE_KEY}`,
-              "Content-Type": file.type || "application/octet-stream"
+              "Content-Type": tipoContenido
             },
-            body: file
+            body: archivoSubir
           });
 
           if (!resUpload.ok) throw new Error(`Fallo al subir archivo ${i + 1}`);
@@ -214,6 +230,43 @@
       } finally {
         btn.disabled = false;
       }
+    }
+
+    function comprimirImagen(file, maxLado, calidad) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        const urlTemp = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(urlTemp);
+          let ancho = img.width;
+          let alto = img.height;
+
+          if (ancho > maxLado || alto > maxLado) {
+            if (ancho > alto) {
+              alto = Math.round((alto * maxLado) / ancho);
+              ancho = maxLado;
+            } else {
+              ancho = Math.round((ancho * maxLado) / alto);
+              alto = maxLado;
+            }
+          }
+
+          const canvas = document.createElement("canvas");
+          canvas.width = ancho;
+          canvas.height = alto;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, ancho, alto);
+
+          canvas.toBlob((blob) => {
+            resolve(blob || file);
+          }, "image/jpeg", calidad);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(urlTemp);
+          resolve(file);
+        };
+        img.src = urlTemp;
+      });
     }
   </script>
 </body>
