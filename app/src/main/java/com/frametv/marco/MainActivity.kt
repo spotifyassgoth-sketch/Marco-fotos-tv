@@ -60,7 +60,6 @@ class MainActivity : AppCompatActivity() {
     private var cacheLlena = false
     private lateinit var carpetaCache: File
     private var estaPausado = false
-    
 
     private val handler = Handler(Looper.getMainLooper())
     private val handlerSync = Handler(Looper.getMainLooper())
@@ -83,10 +82,19 @@ class MainActivity : AppCompatActivity() {
         cargarPreferencias()
         carpetaCache = File(filesDir, "cache_recuerdos").apply { if (!exists()) mkdirs() }
 
-        val contenedor = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        val contenedor = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
 
         visorFoto = ImageView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
         }
         contenedor.addView(visorFoto)
 
@@ -102,20 +110,27 @@ class MainActivity : AppCompatActivity() {
             player = reproductorVideo
             useController = false
             visibility = View.GONE
-            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
         }
         contenedor.addView(visorVideo)
 
         panelInfo = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 32, 48, 48)
+            setPadding(40, 24, 40, 24)
             setBackgroundColor(Color.parseColor("#66000000"))
         }
         val reloj = TextClock(this).apply {
             format12Hour = "hh:mm a"; format24Hour = "HH:mm"; textSize = 42f; setTextColor(Color.WHITE)
         }
         textoMensaje = TextView(this).apply {
-            textSize = 24f; setTextColor(Color.WHITE); setPadding(0, 8, 0, 8); visibility = View.GONE
+            textSize = 24f
+            setTextColor(Color.WHITE)
+            setPadding(0, 8, 0, 8)
+            maxWidth = 750
+            visibility = View.GONE
         }
         textoEstado = TextView(this).apply {
             text = "Código TV: $codigoEstaTV • Esperando fotos..."; textSize = 16f; setTextColor(Color.LTGRAY)
@@ -128,8 +143,7 @@ class MainActivity : AppCompatActivity() {
         cargarListaOffline()
         iniciarSincronizacionNube()
     }
-
-            override fun onResume() {
+    override fun onResume() {
         super.onResume()
         val aleatorioAnterior = modoAleatorio
         val codigoAnterior = codigoEstaTV
@@ -151,7 +165,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU -> {
@@ -159,37 +172,36 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
             KeyEvent.KEYCODE_DPAD_RIGHT -> {
-    estaPausado = false
-    if (listaMultimedia.isNotEmpty()) mostrarSiguienteElemento()
-    return true
-}
-KeyEvent.KEYCODE_DPAD_LEFT -> {
-    estaPausado = false
-    if (listaMultimedia.isNotEmpty()) mostrarElementoAnterior()
-    return true
-}
-KeyEvent.KEYCODE_DPAD_UP -> {
-    if (listaMultimedia.isEmpty()) return true
-    estaPausado = !estaPausado
-    if (estaPausado) {
-        Toast.makeText(this, "⏸️ Pausado", Toast.LENGTH_SHORT).show()
-        handler.removeCallbacksAndMessages(null)
-        visorFoto.animate().cancel()
-        reproductorVideo?.pause()
-    } else {
-        Toast.makeText(this, "▶️ Reanudado", Toast.LENGTH_SHORT).show()
-        if (elementoEnPantalla?.esVideo == true) {
-            reproductorVideo?.play()
-        } else {
-            handler.postDelayed({ mostrarSiguienteElemento() }, tiempoPorFotoSegundos * 1000L)
-        }
-    }
-    return true
-}
-
+                estaPausado = false
+                if (listaMultimedia.isNotEmpty()) mostrarSiguienteElemento()
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                estaPausado = false
+                if (listaMultimedia.isNotEmpty()) mostrarElementoAnterior()
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                if (listaMultimedia.isEmpty()) return true
+                estaPausado = !estaPausado
+                if (estaPausado) {
+                    Toast.makeText(this, "⏸️ Pausado", Toast.LENGTH_SHORT).show()
+                    handler.removeCallbacksAndMessages(null)
+                    visorFoto.animate().cancel()
+                    reproductorVideo?.pause()
+                } else {
+                    Toast.makeText(this, "▶️ Reanudado", Toast.LENGTH_SHORT).show()
+                    if (elementoEnPantalla?.esVideo == true) {
+                        reproductorVideo?.play()
+                    } else {
+                        handler.postDelayed({ mostrarSiguienteElemento() }, tiempoPorFotoSegundos * 1000L)
+                    }
+                }
+                return true
+            }
             KeyEvent.KEYCODE_DPAD_DOWN -> {
-            elementoEnPantalla?.let { confirmarBorrado(it) }
-            return true
+                elementoEnPantalla?.let { confirmarBorrado(it) }
+                return true
             }
             KeyEvent.KEYCODE_BACK -> {
                 if (intent.getBooleanExtra("MODO_PROTECTOR", false)) {
@@ -201,7 +213,7 @@ KeyEvent.KEYCODE_DPAD_UP -> {
         return super.onKeyDown(keyCode, event)
     }
 
-        private fun cargarPreferencias() {
+    private fun cargarPreferencias() {
         val p = getSharedPreferences(MainSettingsFragment.PREFS_NAME, Context.MODE_PRIVATE)
         var codGuardado = p.getString(MainSettingsFragment.KEY_CODIGO_TV, null)
         if (codGuardado.isNullOrEmpty()) {
@@ -222,7 +234,6 @@ KeyEvent.KEYCODE_DPAD_UP -> {
         limiteCacheBytes = mb.toLong() * 1024 * 1024
     }
 
-
     private fun aplicarAjustesVisuales() {
         visorFoto.scaleType = when (modoAjusteVisual) {
             ModoAjuste.LLENAR_PANTALLA -> ImageView.ScaleType.CENTER_CROP
@@ -241,18 +252,22 @@ KeyEvent.KEYCODE_DPAD_UP -> {
         } else {
             panelInfo.visibility = View.VISIBLE
             val gravedad = when (posicionRelojYCodigo) {
-                PosicionInfo.ABAJO_IZQUIERDA -> Gravity.BOTTOM or Gravity.START
-                PosicionInfo.ABAJO_DERECHA -> Gravity.BOTTOM or Gravity.END
-                PosicionInfo.ARRIBA_IZQUIERDA -> Gravity.TOP or Gravity.START
-                PosicionInfo.ARRIBA_DERECHA -> Gravity.TOP or Gravity.END
-                else -> Gravity.BOTTOM or Gravity.START
+                PosicionInfo.ABAJO_IZQUIERDA -> Gravity.BOTTOM or Gravity.LEFT
+                PosicionInfo.ABAJO_DERECHA -> Gravity.BOTTOM or Gravity.RIGHT
+                PosicionInfo.ARRIBA_IZQUIERDA -> Gravity.TOP or Gravity.LEFT
+                PosicionInfo.ARRIBA_DERECHA -> Gravity.TOP or Gravity.RIGHT
+                else -> Gravity.BOTTOM or Gravity.LEFT
             }
-            panelInfo.layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, gravedad
-            )
+            val params = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                gravedad
+            ).apply {
+                setMargins(48, 36, 48, 36)
+            }
+            panelInfo.layoutParams = params
         }
     }
-
     private fun reconstruirListaReproduccion(mantenerActual: Boolean = false) {
         listaMultimedia.clear()
         listaMultimedia.addAll(listaOriginal)
@@ -283,6 +298,31 @@ KeyEvent.KEYCODE_DPAD_UP -> {
     private fun cargarListaOffline() {
         val jsonGuardado = getSharedPreferences("MarcoCachePrefs", Context.MODE_PRIVATE).getString("lista_json", null) ?: return
         procesarJsonRecuerdos(jsonGuardado, false)
+    }
+
+    private fun descargarArchivosFaltantes(lista: List<ElementoMarco>) {
+        thread {
+            var espacioUsado = carpetaCache.listFiles()?.sumOf { it.length() } ?: 0L
+            for (item in lista) {
+                val nombre = item.url.substringAfterLast("/")
+                val destino = File(carpetaCache, nombre)
+                if (!destino.exists() || destino.length() <= 1024) {
+                    if (espacioUsado >= limiteCacheBytes) {
+                        cacheLlena = true
+                        runOnUiThread { actualizarTextoEstado() }
+                        break
+                    }
+                    try {
+                        URL(item.url).openStream().use { input ->
+                            destino.outputStream().use { output -> input.copyTo(output) }
+                        }
+                        espacioUsado += destino.length()
+                    } catch (_: Exception) {
+                        destino.delete()
+                    }
+                }
+            }
+        }
     }
 
     private fun procesarJsonRecuerdos(jsonStr: String, guardarEnDisco: Boolean) {
@@ -322,7 +362,7 @@ KeyEvent.KEYCODE_DPAD_UP -> {
         } catch (_: Exception) {}
     }
 
-        private fun descargarListaDesdeSupabase() {
+    private fun descargarListaDesdeSupabase() {
         thread {
             try {
                 limpiarExpiradosEnSupabase()
@@ -377,35 +417,6 @@ KeyEvent.KEYCODE_DPAD_UP -> {
             }
         } catch (_: Exception) {}
     }
-
-        private fun descargarArchivosFaltantes(lista: List<ElementoMarco>) {
-        thread {
-            var espacioUsado = carpetaCache.listFiles()?.sumOf { it.length() } ?: 0L
-            var huboLimite = false
-
-            for (item in lista) {
-                val archivo = File(carpetaCache, item.url.substringAfterLast("/"))
-                if (!archivo.exists() || archivo.length() <= 1024) {
-                    if (espacioUsado >= limiteCacheBytes) {
-                        huboLimite = true
-                        continue
-                    }
-                    try {
-                        URL(item.url).openStream().use { input ->
-                            archivo.outputStream().use { output -> input.copyTo(output) }
-                        }
-                        espacioUsado += archivo.length()
-                        if (espacioUsado > limiteCacheBytes) huboLimite = true
-                    } catch (_: Exception) {
-                        archivo.delete()
-                    }
-                }
-            }
-            cacheLlena = huboLimite
-            runOnUiThread { actualizarTextoEstado() }
-        }
-    }
-
     private fun confirmarBorrado(item: ElementoMarco) {
         handler.removeCallbacksAndMessages(null)
         reproductorVideo?.pause()
@@ -415,14 +426,13 @@ KeyEvent.KEYCODE_DPAD_UP -> {
             .setMessage("¿Seguro que quieres borrar este elemento de la TV y de la nube?")
             .setPositiveButton("Sí, eliminar") { _, _ -> eliminarDeSupabase(item) }
             .setNegativeButton("Cancelar") { _, _ ->
-    estaPausado = false
-    if (item.esVideo) reproductorVideo?.play() else handler.postDelayed({ mostrarSiguienteElemento() }, tiempoPorFotoSegundos * 1000L)
-}
-.setOnCancelListener {
-    estaPausado = false
-    if (item.esVideo) reproductorVideo?.play() else handler.postDelayed({ mostrarSiguienteElemento() }, tiempoPorFotoSegundos * 1000L)
-}
-
+                estaPausado = false
+                if (item.esVideo) reproductorVideo?.play() else handler.postDelayed({ mostrarSiguienteElemento() }, tiempoPorFotoSegundos * 1000L)
+            }
+            .setOnCancelListener {
+                estaPausado = false
+                if (item.esVideo) reproductorVideo?.play() else handler.postDelayed({ mostrarSiguienteElemento() }, tiempoPorFotoSegundos * 1000L)
+            }
             .show()
     }
 
@@ -475,13 +485,18 @@ KeyEvent.KEYCODE_DPAD_UP -> {
     }
 
     private fun mostrarSiguienteElemento() {
-    if (listaMultimedia.isEmpty()) return
-    estaPausado = false
-    handler.removeCallbacksAndMessages(null)
-
-        val item = listaMultimedia[indiceActual]
+        if (listaMultimedia.isEmpty()) return
+        estaPausado = false
+        handler.removeCallbacksAndMessages(null)
+        if (indiceActual >= listaMultimedia.size) {
+            if (modoAleatorio && listaMultimedia.size > 1) {
+                listaMultimedia.shuffle()
+            }
+            indiceActual = 0
+        }
+        val item = listaMultimedia[indiceActual % listaMultimedia.size]
         elementoEnPantalla = item
-        indiceActual += 1
+        indiceActual = (indiceActual + 1) % listaMultimedia.size
 
         val archivoLocal = File(carpetaCache, item.url.substringAfterLast("/"))
         val tieneCopiaLocal = archivoLocal.exists() && archivoLocal.length() > 1024
@@ -507,9 +522,15 @@ KeyEvent.KEYCODE_DPAD_UP -> {
             visorFoto.animate().cancel()
             visorFoto.scaleX = 1f; visorFoto.scaleY = 1f
             if (tieneCopiaLocal) {
-                visorFoto.load(archivoLocal) { crossfade(duracionDesvanecimientoMs) }
+                visorFoto.load(archivoLocal) {
+                    size(1920, 1080)
+                    crossfade(duracionDesvanecimientoMs)
+                }
             } else {
-                visorFoto.load(item.url) { crossfade(duracionDesvanecimientoMs) }
+                visorFoto.load(item.url) {
+                    size(1920, 1080)
+                    crossfade(duracionDesvanecimientoMs)
+                }
             }
             if (activarZoomSuave) {
                 visorFoto.animate().scaleX(escalaZoomMaximo).scaleY(escalaZoomMaximo)
